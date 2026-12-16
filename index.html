@@ -1,111 +1,1279 @@
-{
-  "name": "AI Social Media Content Generator (Ollama)",
-  "nodes": [
-    {
-      "parameters": {},
-      "id": "trigger",
-      "name": "Manual Trigger",
-      "type": "n8n-nodes-base.manualTrigger",
-      "typeVersion": 1,
-      "position": [240, 300]
-    },
-    {
-      "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "topic",
-              "name": "topic",
-              "value": "Benefits of self-hosting AI models",
-              "type": "string"
-            },
-            {
-              "id": "brand_voice",
-              "name": "brand_voice",
-              "value": "Tech-savvy, slightly irreverent, helpful. We love open source and privacy.",
-              "type": "string"
-            },
-            {
-              "id": "target_audience",
-              "name": "target_audience",
-              "value": "developers, sysadmins, tech enthusiasts",
-              "type": "string"
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>n8n Workflow Studio — AI Social Media Content Generator (Ollama)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            n8n: {
+              bg: '#13151a',
+              surface: '#1b1e26',
+              panel: '#222631',
+              border: '#2e3444',
+              orange: '#ff6d5a',
+              orangeHover: '#ff553f',
+              purple: '#7c5dfa',
+              teal: '#14b8a6',
+              amber: '#f59e0b',
             }
-          ]
+          }
         }
-      },
-      "id": "config",
-      "name": "Content Parameters",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [460, 300]
-    },
-    {
-      "parameters": {
-        "url": "http://localhost:11434/api/generate",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ model: 'llama3:8b', prompt: 'Generate social media content for the topic: \"' + $json.topic + '\"\\n\\nBrand voice: ' + $json.brand_voice + '\\nTarget audience: ' + $json.target_audience + '\\n\\nReturn ONLY valid JSON with this structure:\\n{\\n  \"twitter\": \"Tweet (max 280 chars, include 2-3 relevant hashtags)\",\\n  \"linkedin\": \"LinkedIn post (3-4 paragraphs, professional tone, include hashtags)\",\\n  \"reddit_title\": \"Reddit post title (engaging, not clickbait)\",\\n  \"reddit_body\": \"Reddit post body (informative, genuine value, no hard sell)\",\\n  \"instagram_caption\": \"Instagram caption (engaging, with emoji, 5-10 hashtags at end)\"\\n}', stream: false, options: { temperature: 0.7, num_predict: 2000 } }) }}",
-        "options": { "timeout": 120000 }
-      },
-      "id": "generate",
-      "name": "Generate All Platform Content (Ollama)",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [680, 300]
-    },
-    {
-      "parameters": {
-        "jsCode": "const response = JSON.parse($input.first().json.data).response;\n// Extract JSON from response\nconst match = response.match(/\\{[\\s\\S]*\\}/);\nif (match) {\n  const content = JSON.parse(match[0]);\n  return [{ json: { ...content, topic: $('Content Parameters').first().json.topic, generated_at: new Date().toISOString() } }];\n}\nthrow new Error('Failed to parse AI response as JSON');"
-      },
-      "id": "parse",
-      "name": "Parse Content JSON",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [900, 300]
-    },
-    {
-      "parameters": {
-        "url": "http://localhost:11434/api/generate",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ model: 'llama3:8b', prompt: 'Review this social media content for quality. Check for:\\n1. Grammar and spelling errors\\n2. Tone consistency with brand voice\\n3. Platform-appropriate formatting\\n4. Hashtag relevance\\n\\nContent:\\nTwitter: ' + $json.twitter + '\\nLinkedIn: ' + $json.linkedin + '\\nReddit: ' + $json.reddit_title + ' — ' + $json.reddit_body + '\\nInstagram: ' + $json.instagram_caption + '\\n\\nIf any issues found, return corrected versions as JSON (same structure). If all good, return the same content. Return ONLY JSON.', stream: false, options: { temperature: 0.2, num_predict: 2000 } }) }}",
-        "options": { "timeout": 120000 }
-      },
-      "id": "review",
-      "name": "Review & Polish (Ollama)",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [1120, 300]
-    },
-    {
-      "parameters": {
-        "jsCode": "const response = JSON.parse($input.first().json.data).response;\nconst match = response.match(/\\{[\\s\\S]*\\}/);\nconst original = $('Parse Content JSON').first().json;\nif (match) {\n  try {\n    const reviewed = JSON.parse(match[0]);\n    return [{ json: { ...original, ...reviewed, reviewed: true } }];\n  } catch(e) {}\n}\nreturn [{ json: { ...original, reviewed: false } }];"
-      },
-      "id": "final-parse",
-      "name": "Final Content Output",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [1340, 300]
+      }
     }
-  ],
-  "connections": {
-    "Manual Trigger": {
-      "main": [[{ "node": "Content Parameters", "type": "main", "index": 0 }]]
-    },
-    "Content Parameters": {
-      "main": [[{ "node": "Generate All Platform Content (Ollama)", "type": "main", "index": 0 }]]
-    },
-    "Generate All Platform Content (Ollama)": {
-      "main": [[{ "node": "Parse Content JSON", "type": "main", "index": 0 }]]
-    },
-    "Parse Content JSON": {
-      "main": [[{ "node": "Review & Polish (Ollama)", "type": "main", "index": 0 }]]
-    },
-    "Review & Polish (Ollama)": {
-      "main": [[{ "node": "Final Content Output", "type": "main", "index": 0 }]]
+  </script>
+  <style>
+    body {
+      background-color: #13151a;
+      color: #e5e7eb;
+      font-family: 'Inter', sans-serif;
     }
-  },
-  "settings": { "executionOrder": "v1" },
-  "tags": [{ "name": "AI" }, { "name": "Ollama" }, { "name": "Social Media" }, { "name": "Content" }]
-}
+
+    /* n8n Dot Grid Canvas Background */
+    .n8n-canvas-grid {
+      background-color: #13151a;
+      background-image: radial-gradient(#2c3242 1.25px, transparent 1.25px);
+      background-size: 22px 22px;
+    }
+
+    /* Animated SVG Connection Path */
+    @keyframes flowDash {
+      to {
+        stroke-dashoffset: -24;
+      }
+    }
+
+    .edge-active {
+      stroke: #ff6d5a;
+      stroke-width: 2.5;
+      stroke-dasharray: 6 6;
+      animation: flowDash 0.65s linear infinite;
+    }
+
+    .edge-done {
+      stroke: #10b981;
+      stroke-width: 2.2;
+    }
+
+    .edge-idle {
+      stroke: #475569;
+      stroke-width: 2;
+    }
+
+    /* Node Pulse Animation during Execution */
+    @keyframes nodePulse {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(255, 109, 90, 0.55);
+      }
+      50% {
+        box-shadow: 0 0 0 8px rgba(255, 109, 90, 0);
+      }
+    }
+
+    .node-running {
+      animation: nodePulse 1.3s infinite;
+      border-color: #ff6d5a !important;
+    }
+
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #13151a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2e3444;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #434c63;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col overflow-x-hidden selection:bg-n8n-orange/30 selection:text-white">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-40 bg-n8n-surface/95 backdrop-blur border-b border-n8n-border px-4 lg:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <!-- n8n Style Node Icon -->
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#ff6d5a] to-[#e11d48] flex items-center justify-center shadow-lg shadow-[#ff6d5a]/20 shrink-0">
+        <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <circle cx="5" cy="12" r="2.5"/>
+          <circle cx="19" cy="6" r="2.5"/>
+          <circle cx="19" cy="18" r="2.5"/>
+          <path d="M7.5 12h4l3-5.2M11.5 12l3 5.2"/>
+        </svg>
+      </div>
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <h1 class="text-sm sm:text-base font-semibold text-white tracking-tight">AI Social Media Content Generator (Ollama)</h1>
+          <span class="px-2 py-0.5 text-[11px] font-medium rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">v1.0 Workflow</span>
+          <span id="header-health-badge" class="px-2 py-0.5 text-[11px] font-medium rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 flex items-center gap-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+            <span id="header-health-text">4 Diagnostics Found</span>
+          </span>
+        </div>
+        <p class="text-xs text-slate-400 hidden sm:block">Interactive n8n Workflow Canvas, Diagnostics Auto-Fixer &amp; Local LLM Content Simulator</p>
+      </div>
+    </div>
+
+    <!-- Primary Actions -->
+    <div class="flex items-center gap-2 sm:gap-3">
+      <button id="btn-fix-toggle" onclick="toggleAutoFix()" class="px-3 py-2 rounded-lg text-xs font-medium border border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 transition flex items-center gap-1.5">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17L17.25 21A2.652 2.652 0 0021 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 11-3.586-3.586l6.837-5.63m5.108-.233c.55-.164 1.163-.188 1.743-.14a4.5 4.5 0 004.486-6.336l-3.276 3.277a3.004 3.004 0 01-2.25-2.25l3.276-3.276a4.5 4.5 0 00-6.336 4.486c.091 1.076-.071 2.264-.904 2.95l-.102.085"/>
+        </svg>
+        <span id="btn-fix-label">Apply Recommended Fixes</span>
+      </button>
+
+      <button id="btn-run-workflow" onclick="runSimulation()" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-n8n-orange hover:bg-n8n-orangeHover text-white shadow-lg shadow-n8n-orange/25 transition flex items-center gap-2 cursor-pointer">
+        <svg id="run-icon" class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+          <path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/>
+        </svg>
+        <span id="run-label">Execute Workflow</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace Layout -->
+  <main class="flex-1 flex flex-col">
+
+    <!-- Top Section: Interactive Node Graph Canvas -->
+    <section class="relative border-b border-n8n-border n8n-canvas-grid overflow-hidden">
+      <!-- Canvas Top Overlay Toolbar -->
+      <div class="px-4 lg:px-6 pt-3 pb-1 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 text-xs text-slate-400">
+          <span class="font-semibold text-slate-200 uppercase tracking-wider text-[11px]">Workflow Canvas</span>
+          <span>•</span>
+          <span>Click any node to inspect configuration, prompts, or JS code</span>
+        </div>
+        <div class="flex items-center gap-3 text-[11px]">
+          <span class="flex items-center gap-1.5 text-slate-400"><span class="w-2 h-2 rounded-full bg-slate-500"></span> Idle</span>
+          <span class="flex items-center gap-1.5 text-n8n-orange"><span class="w-2 h-2 rounded-full bg-n8n-orange"></span> Running</span>
+          <span class="flex items-center gap-1.5 text-emerald-400"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Success</span>
+          <span class="flex items-center gap-1.5 text-amber-400"><span class="w-2 h-2 rounded-full bg-amber-400"></span> Warning</span>
+        </div>
+      </div>
+
+      <!-- Horizontal Scrollable Node Graph Wrapper -->
+      <div class="w-full overflow-x-auto pb-6 pt-4 px-4 lg:px-8">
+        <div id="graph-stage" class="relative min-w-[1140px] h-[230px] mx-auto select-none">
+          <!-- SVG Connecting Lines Layer -->
+          <svg id="connections-svg" class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 1140 230" preserveAspectRatio="none">
+            <defs>
+              <marker id="arrow-idle" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                <path d="M0,1 L7,4 L0,7 Z" fill="#475569" />
+              </marker>
+              <marker id="arrow-active" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                <path d="M0,1 L7,4 L0,7 Z" fill="#ff6d5a" />
+              </marker>
+              <marker id="arrow-done" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                <path d="M0,1 L7,4 L0,7 Z" fill="#10b981" />
+              </marker>
+            </defs>
+            <!-- Edges between 6 nodes (each node card width 156px, spaced cleanly across 1140px) -->
+            <path id="edge-0" d="M 164 112 C 182 112, 182 112, 198 112" fill="none" class="edge-idle" marker-end="url(#arrow-idle)" />
+            <path id="edge-1" d="M 358 112 C 376 112, 376 112, 392 112" fill="none" class="edge-idle" marker-end="url(#arrow-idle)" />
+            <path id="edge-2" d="M 552 112 C 570 112, 570 112, 586 112" fill="none" class="edge-idle" marker-end="url(#arrow-idle)" />
+            <path id="edge-3" d="M 746 112 C 764 112, 764 112, 780 112" fill="none" class="edge-idle" marker-end="url(#arrow-idle)" />
+            <path id="edge-4" d="M 940 112 C 958 112, 958 112, 974 112" fill="none" class="edge-idle" marker-end="url(#arrow-idle)" />
+          </svg>
+
+          <!-- Nodes Container (Populated by JS) -->
+          <div id="nodes-container" class="relative w-full h-full"></div>
+        </div>
+      </div>
+
+      <!-- Execution Progress Console Strip -->
+      <div class="bg-n8n-surface/90 border-t border-n8n-border px-4 lg:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2 font-mono">
+          <span class="text-slate-500">[EXECUTION LOG]</span>
+          <span id="exec-status-line" class="text-slate-300">Ready. Click "Execute Workflow" to simulate Ollama generation &amp; review pipeline.</span>
+        </div>
+        <div class="flex items-center gap-3 font-mono text-[11px] text-slate-400">
+          <span id="exec-timer">Latency: 0.00s</span>
+          <span>•</span>
+          <span id="exec-mode-indicator" class="text-amber-400">Schema Mode: Original (With Bugs)</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Section: 3-Column Interactive Studio -->
+    <section class="flex-1 grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-n8n-border">
+
+      <!-- Column 1: Parameters & Node Inspector (4 cols) -->
+      <div class="lg:col-span-4 bg-n8n-surface flex flex-col">
+        <!-- Sub-tabs: Parameters vs Selected Node Inspector -->
+        <div class="flex border-b border-n8n-border px-3 pt-2 gap-1 bg-n8n-bg/40">
+          <button id="left-tab-params" onclick="switchLeftTab('params')" class="px-3 py-2 text-xs font-semibold rounded-t-lg border-t border-x border-n8n-border bg-n8n-surface text-white -mb-px transition">
+            Workflow Parameters
+          </button>
+          <button id="left-tab-inspector" onclick="switchLeftTab('inspector')" class="px-3 py-2 text-xs font-medium rounded-t-lg text-slate-400 hover:text-slate-200 transition flex items-center gap-1.5">
+            <span>Node Inspector</span>
+            <span id="inspector-node-pill" class="px-1.5 py-0.2 rounded bg-n8n-panel text-[10px] font-mono text-n8n-orange">trigger</span>
+          </button>
+        </div>
+
+        <!-- Tab 1: Editable Workflow Parameters -->
+        <div id="panel-params" class="p-4 lg:p-5 space-y-4 overflow-y-auto max-h-[680px]">
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="input-topic" class="text-xs font-semibold text-slate-200">Topic</label>
+              <button onclick="loadSamplePreset()" class="text-[11px] text-n8n-orange hover:underline">Cycle Sample Topic</button>
+            </div>
+            <input id="input-topic" type="text" value="Benefits of self-hosting AI models" oninput="syncWorkflowState()"
+              class="w-full rounded-lg bg-n8n-bg border border-n8n-border px-3 py-2 text-xs text-white focus:outline-none focus:border-n8n-orange transition" />
+          </div>
+
+          <div>
+            <label for="input-voice" class="block text-xs font-semibold text-slate-200 mb-1.5">Brand Voice</label>
+            <textarea id="input-voice" rows="2" oninput="syncWorkflowState()"
+              class="w-full rounded-lg bg-n8n-bg border border-n8n-border px-3 py-2 text-xs text-white focus:outline-none focus:border-n8n-orange transition resize-none">Tech-savvy, slightly irreverent, helpful. We love open source and privacy.</textarea>
+          </div>
+
+          <div>
+            <label for="input-audience" class="block text-xs font-semibold text-slate-200 mb-1.5">Target Audience</label>
+            <input id="input-audience" type="text" value="developers, sysadmins, tech enthusiasts" oninput="syncWorkflowState()"
+              class="w-full rounded-lg bg-n8n-bg border border-n8n-border px-3 py-2 text-xs text-white focus:outline-none focus:border-n8n-orange transition" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div>
+              <label for="input-model" class="block text-xs font-semibold text-slate-200 mb-1.5">Ollama Model</label>
+              <select id="input-model" onchange="syncWorkflowState()"
+                class="w-full rounded-lg bg-n8n-bg border border-n8n-border px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-n8n-orange transition">
+                <option value="llama3:8b" selected>llama3:8b</option>
+                <option value="llama3.2:latest">llama3.2:latest</option>
+                <option value="mistral:7b">mistral:7b</option>
+                <option value="qwen2.5:14b">qwen2.5:14b</option>
+                <option value="gemma2:9b">gemma2:9b</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="input-host" class="block text-xs font-semibold text-slate-200 mb-1.5">Ollama Host URL</label>
+              <input id="input-host" type="text" value="http://localhost:11434" oninput="syncWorkflowState()"
+                class="w-full rounded-lg bg-n8n-bg border border-n8n-border px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-n8n-orange transition" />
+            </div>
+          </div>
+
+          <!-- Quick Docker Host Toggle -->
+          <div class="p-3 rounded-xl bg-n8n-bg/80 border border-n8n-border flex items-center justify-between gap-3">
+            <div>
+              <p class="text-xs font-medium text-slate-200">Running n8n inside Docker?</p>
+              <p class="text-[11px] text-slate-400">Switches <code class="text-slate-300">localhost</code> to <code class="text-teal-400">host.docker.internal</code></p>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer shrink-0">
+              <input id="toggle-docker" type="checkbox" class="sr-only peer" onchange="toggleDockerHost(this.checked)">
+              <div class="w-9 h-5 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-teal-500"></div>
+            </label>
+          </div>
+
+          <!-- Temperature / Pipeline Overview Card -->
+          <div class="p-3.5 rounded-xl bg-n8n-panel/60 border border-n8n-border space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-slate-200">Two-Pass LLM Pipeline</span>
+              <span class="font-mono text-[11px] text-purple-400">2 Ollama Calls</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-[11px]">
+              <div class="p-2 rounded-lg bg-n8n-bg border border-n8n-border">
+                <span class="text-slate-400 block">Pass 1: Draft</span>
+                <span class="font-mono text-white">temp: 0.7 • max: 2000</span>
+              </div>
+              <div class="p-2 rounded-lg bg-n8n-bg border border-n8n-border">
+                <span class="text-slate-400 block">Pass 2: Polish</span>
+                <span class="font-mono text-white">temp: 0.2 • max: 2000</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Selected Node Inspector -->
+        <div id="panel-inspector" class="hidden p-4 lg:p-5 space-y-4 overflow-y-auto max-h-[680px]">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span id="insp-type" class="text-[11px] font-mono text-n8n-orange">n8n-nodes-base.manualTrigger</span>
+              <h3 id="insp-name" class="text-sm font-bold text-white mt-0.5">Manual Trigger</h3>
+            </div>
+            <span id="insp-status-badge" class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-700/60 text-slate-300">Idle</span>
+          </div>
+
+          <p id="insp-desc" class="text-xs text-slate-300 leading-relaxed">
+            Starts the workflow manually on demand in the n8n editor.
+          </p>
+
+          <!-- Diagnostic Warning Box inside Node Inspector if applicable -->
+          <div id="insp-warning-box" class="hidden p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-1.5">
+            <div class="flex items-center gap-1.5 text-xs font-semibold text-amber-300">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/>
+              </svg>
+              <span>Node Diagnostic Alert</span>
+            </div>
+            <p id="insp-warning-text" class="text-[11px] text-amber-200/90 leading-relaxed"></p>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs font-semibold text-slate-300">Node Parameters / Code</span>
+              <span id="insp-pos" class="text-[11px] font-mono text-slate-500">pos: [240, 300]</span>
+            </div>
+            <pre id="insp-code" class="p-3 rounded-xl bg-n8n-bg border border-n8n-border text-[11px] font-mono text-slate-200 overflow-x-auto whitespace-pre-wrap leading-relaxed"></pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- Column 2: Generated Social Media Content Previews (4 cols) -->
+      <div class="lg:col-span-4 bg-n8n-bg/60 flex flex-col">
+        <div class="px-4 py-3 border-b border-n8n-border flex items-center justify-between bg-n8n-surface/50">
+          <div class="flex items-center gap-2">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-200">Generated Social Previews</h2>
+            <span id="polish-stage-pill" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+              Reviewed &amp; Polished
+            </span>
+          </div>
+          <!-- Toggle Draft vs Polished Output -->
+          <div class="flex items-center bg-n8n-bg rounded-lg p-0.5 border border-n8n-border text-[11px]">
+            <button id="btn-view-draft" onclick="setOutputStage('draft')" class="px-2 py-1 rounded-md text-slate-400 hover:text-white transition">Pass 1 Draft</button>
+            <button id="btn-view-final" onclick="setOutputStage('final')" class="px-2 py-1 rounded-md bg-n8n-panel text-white font-medium shadow">Pass 2 Final</button>
+          </div>
+        </div>
+
+        <div id="social-cards-container" class="p-4 lg:p-5 space-y-4 overflow-y-auto max-h-[680px]">
+          <!-- Populated dynamically by renderSocialPreviews() -->
+        </div>
+      </div>
+
+      <!-- Column 3: Diagnostics & Live n8n JSON Inspector (4 cols) -->
+      <div class="lg:col-span-4 bg-n8n-surface flex flex-col">
+        <!-- Sub-tabs: Diagnostics vs Exportable JSON -->
+        <div class="flex items-center justify-between border-b border-n8n-border px-3 pt-2 bg-n8n-bg/40">
+          <div class="flex gap-1">
+            <button id="right-tab-diag" onclick="switchRightTab('diag')" class="px-3 py-2 text-xs font-semibold rounded-t-lg border-t border-x border-n8n-border bg-n8n-surface text-white -mb-px transition flex items-center gap-1.5">
+              <span>Diagnostics</span>
+              <span id="diag-count-pill" class="px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-mono">4</span>
+            </button>
+            <button id="right-tab-json" onclick="switchRightTab('json')" class="px-3 py-2 text-xs font-medium rounded-t-lg text-slate-400 hover:text-slate-200 transition">
+              n8n Workflow JSON
+            </button>
+          </div>
+
+          <div class="flex items-center gap-1.5 pb-1.5">
+            <button onclick="copyWorkflowJson()" title="Copy JSON to clipboard" class="px-2.5 py-1 rounded-md bg-n8n-panel hover:bg-slate-700 text-slate-200 text-[11px] font-medium border border-n8n-border transition flex items-center gap-1">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+              </svg>
+              <span>Copy</span>
+            </button>
+            <button onclick="downloadWorkflowJson()" title="Download .json file" class="px-2.5 py-1 rounded-md bg-n8n-orange/15 hover:bg-n8n-orange/25 text-n8n-orange text-[11px] font-medium border border-n8n-orange/30 transition flex items-center gap-1">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+              </svg>
+              <span>.json</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Panel: Diagnostics List -->
+        <div id="panel-diag" class="p-4 lg:p-5 space-y-3 overflow-y-auto max-h-[680px]">
+          <div class="flex items-center justify-between">
+            <p class="text-xs text-slate-400">Static analysis of your imported n8n JSON schema:</p>
+            <button onclick="toggleAutoFix()" id="diag-inline-fix-btn" class="text-xs font-semibold text-n8n-orange hover:underline">
+              Fix All Issues
+            </button>
+          </div>
+
+          <div id="diagnostics-list" class="space-y-3">
+            <!-- Populated dynamically by renderDiagnostics() -->
+          </div>
+        </div>
+
+        <!-- Panel: Live n8n JSON Code Viewer -->
+        <div id="panel-json" class="hidden p-4 flex-1 flex flex-col overflow-hidden max-h-[680px]">
+          <div class="flex items-center justify-between mb-2 text-[11px] text-slate-400">
+            <span id="json-status-label" class="font-mono text-amber-400">● Original Schema (4 issues present)</span>
+            <span>Ready for n8n Import (Ctrl+V)</span>
+          </div>
+          <pre id="live-json-viewer" class="flex-1 p-3.5 rounded-xl bg-n8n-bg border border-n8n-border text-[11px] font-mono text-emerald-300 overflow-auto leading-relaxed"></pre>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. STATE & WORKFLOW DEFINITION
+    // =========================================================================
+    const state = {
+      topic: "Benefits of self-hosting AI models",
+      brandVoice: "Tech-savvy, slightly irreverent, helpful. We love open source and privacy.",
+      targetAudience: "developers, sysadmins, tech enthusiasts",
+      model: "llama3:8b",
+      hostUrl: "http://localhost:11434",
+      useDockerHost: false,
+      fixesApplied: false,
+      selectedNodeId: "trigger",
+      isRunning: false,
+      outputStage: "final", // 'draft' or 'final'
+      nodeStatuses: {
+        trigger: "idle",
+        config: "idle",
+        generate: "warning",
+        parse: "warning",
+        review: "warning",
+        "final-parse": "warning"
+      },
+      generatedContent: null
+    };
+
+    const samplePresets = [
+      {
+        topic: "Benefits of self-hosting AI models",
+        voice: "Tech-savvy, slightly irreverent, helpful. We love open source and privacy.",
+        audience: "developers, sysadmins, tech enthusiasts"
+      },
+      {
+        topic: "Why SQLite in production is no longer a meme",
+        voice: "Pragmatic senior engineer, witty, allergic to unnecessary microservices.",
+        audience: "backend engineers, indie hackers, startup CTOs"
+      },
+      {
+        topic: "Automating home lab backups with ZFS and Borg",
+        voice: "Battle-scarred sysadmin, paranoid about bitrot, loves clean CLI tools.",
+        audience: "homelabbers, Linux admins, DevOps engineers"
+      }
+    ];
+    let presetIndex = 0;
+
+    // Node metadata for Canvas & Inspector
+    const nodeCatalog = [
+      {
+        id: "trigger",
+        name: "Manual Trigger",
+        shortName: "Manual Trigger",
+        type: "n8n-nodes-base.manualTrigger",
+        x: 8,
+        y: 66,
+        color: "#ff6d5a",
+        icon: "play",
+        description: "Entry point that starts the workflow manually when you click 'Test Workflow' in n8n."
+      },
+      {
+        id: "config",
+        name: "Content Parameters",
+        shortName: "Content Params",
+        type: "n8n-nodes-base.set",
+        x: 202,
+        y: 66,
+        color: "#7c5dfa",
+        icon: "sliders",
+        description: "Defines workflow variables: topic, brand_voice, and target_audience injected into downstream prompts."
+      },
+      {
+        id: "generate",
+        name: "Generate All Platform Content (Ollama)",
+        shortName: "Generate Content",
+        type: "n8n-nodes-base.httpRequest",
+        x: 396,
+        y: 66,
+        color: "#0ea5e9",
+        icon: "bot",
+        description: "Calls Ollama's /api/generate endpoint at temperature 0.7 to draft posts for X, LinkedIn, Reddit, and Instagram."
+      },
+      {
+        id: "parse",
+        name: "Parse Content JSON",
+        shortName: "Parse JSON",
+        type: "n8n-nodes-base.code",
+        x: 590,
+        y: 66,
+        color: "#f59e0b",
+        icon: "code",
+        description: "Extracts structured JSON from Ollama's raw response and attaches topic + ISO timestamp metadata."
+      },
+      {
+        id: "review",
+        name: "Review & Polish (Ollama)",
+        shortName: "Review & Polish",
+        type: "n8n-nodes-base.httpRequest",
+        x: 784,
+        y: 66,
+        color: "#14b8a6",
+        icon: "sparkles",
+        description: "Second LLM pass (temperature 0.2) auditing grammar, brand voice consistency, and platform formatting."
+      },
+      {
+        id: "final-parse",
+        name: "Final Content Output",
+        shortName: "Final Output",
+        type: "n8n-nodes-base.code",
+        x: 978,
+        y: 66,
+        color: "#10b981",
+        icon: "check",
+        description: "Merges the polished JSON with original metadata and marks reviewed: true (with safe fallback)."
+      }
+    ];
+
+    // =========================================================================
+    // 2. DYNAMIC N8N JSON BUILDER (ORIGINAL VS FIXED)
+    // =========================================================================
+    function buildWorkflowJson() {
+      const effectiveHost = state.useDockerHost
+        ? state.hostUrl.replace("localhost", "host.docker.internal").replace("127.0.0.1", "host.docker.internal")
+        : state.hostUrl;
+
+      const generatePrompt = `Generate social media content for the topic: "' + $json.topic + '"\\n\\nBrand voice: ' + $json.brand_voice + '\\nTarget audience: ' + $json.target_audience + '\\n\\nReturn ONLY valid JSON with this structure:\\n{\\n  "twitter": "Tweet (max 280 chars, include 2-3 relevant hashtags)",\\n  "linkedin": "LinkedIn post (3-4 paragraphs, professional tone, include hashtags)",\\n  "reddit_title": "Reddit post title (engaging, not clickbait)",\\n  "reddit_body": "Reddit post body (informative, genuine value, no hard sell)",\\n  "instagram_caption": "Instagram caption (engaging, with emoji, 5-10 hashtags at end)"\\n}`;
+
+      const reviewPrompt = `Review this social media content for quality. Check for:\\n1. Grammar and spelling errors\\n2. Tone consistency with brand voice\\n3. Platform-appropriate formatting\\n4. Hashtag relevance\\n\\nContent:\\nTwitter: ' + $json.twitter + '\\nLinkedIn: ' + $json.linkedin + '\\nReddit: ' + $json.reddit_title + ' — ' + $json.reddit_body + '\\nInstagram: ' + $json.instagram_caption + '\\n\\nIf any issues found, return corrected versions as JSON (same structure). If all good, return the same content. Return ONLY JSON.`;
+
+      const formatSnippet = state.fixesApplied ? `, format: 'json'` : ``;
+
+      const generateHttpParams = {
+        ...(state.fixesApplied ? { method: "POST" } : {}),
+        url: `${effectiveHost}/api/generate`,
+        sendBody: true,
+        specifyBody: "json",
+        jsonBody: `={{ JSON.stringify({ model: '${state.model}', prompt: '${generatePrompt}'${formatSnippet}, stream: false, options: { temperature: 0.7, num_predict: 2000 } }) }}`,
+        options: { timeout: 120000 }
+      };
+
+      const reviewHttpParams = {
+        ...(state.fixesApplied ? { method: "POST" } : {}),
+        url: `${effectiveHost}/api/generate`,
+        sendBody: true,
+        specifyBody: "json",
+        jsonBody: `={{ JSON.stringify({ model: '${state.model}', prompt: '${reviewPrompt}'${formatSnippet}, stream: false, options: { temperature: 0.2, num_predict: 2000 } }) }}`,
+        options: { timeout: 120000 }
+      };
+
+      const parseJsCode = state.fixesApplied
+        ? `const raw = $input.first().json;\nconst responseText = typeof raw.response === 'string' ? raw.response : JSON.parse(raw.data).response;\nconst match = responseText.match(/\\{[\\s\\S]*\\}/);\nif (match) {\n  const content = JSON.parse(match[0]);\n  return [{ json: { ...content, topic: $('Content Parameters').first().json.topic, generated_at: new Date().toISOString() } }];\n}\nthrow new Error('Failed to parse AI response as JSON');`
+        : `const response = JSON.parse($input.first().json.data).response;\n// Extract JSON from response\nconst match = response.match(/\\{[\\s\\S]*\\}/);\nif (match) {\n  const content = JSON.parse(match[0]);\n  return [{ json: { ...content, topic: $('Content Parameters').first().json.topic, generated_at: new Date().toISOString() } }];\n}\nthrow new Error('Failed to parse AI response as JSON');`;
+
+      const finalJsCode = state.fixesApplied
+        ? `const raw = $input.first().json;\nconst responseText = typeof raw.response === 'string' ? raw.response : JSON.parse(raw.data).response;\nconst match = responseText.match(/\\{[\\s\\S]*\\}/);\nconst original = $('Parse Content JSON').first().json;\nif (match) {\n  try {\n    const reviewed = JSON.parse(match[0]);\n    return [{ json: { ...original, ...reviewed, reviewed: true } }];\n  } catch(e) {}\n}\nreturn [{ json: { ...original, reviewed: false } }];`
+        : `const response = JSON.parse($input.first().json.data).response;\nconst match = response.match(/\\{[\\s\\S]*\\}/);\nconst original = $('Parse Content JSON').first().json;\nif (match) {\n  try {\n    const reviewed = JSON.parse(match[0]);\n    return [{ json: { ...original, ...reviewed, reviewed: true } }];\n  } catch(e) {}\n}\nreturn [{ json: { ...original, reviewed: false } }];`;
+
+      return {
+        name: "AI Social Media Content Generator (Ollama)",
+        nodes: [
+          {
+            parameters: {},
+            id: "trigger",
+            name: "Manual Trigger",
+            type: "n8n-nodes-base.manualTrigger",
+            typeVersion: 1,
+            position: [240, 300]
+          },
+          {
+            parameters: {
+              assignments: {
+                assignments: [
+                  { id: "topic", name: "topic", value: state.topic, type: "string" },
+                  { id: "brand_voice", name: "brand_voice", value: state.brandVoice, type: "string" },
+                  { id: "target_audience", name: "target_audience", value: state.targetAudience, type: "string" }
+                ]
+              }
+            },
+            id: "config",
+            name: "Content Parameters",
+            type: "n8n-nodes-base.set",
+            typeVersion: 3.4,
+            position: [460, 300]
+          },
+          {
+            parameters: generateHttpParams,
+            id: "generate",
+            name: "Generate All Platform Content (Ollama)",
+            type: "n8n-nodes-base.httpRequest",
+            typeVersion: 4.2,
+            position: [680, 300]
+          },
+          {
+            parameters: { jsCode: parseJsCode },
+            id: "parse",
+            name: "Parse Content JSON",
+            type: "n8n-nodes-base.code",
+            typeVersion: 2,
+            position: [900, 300]
+          },
+          {
+            parameters: reviewHttpParams,
+            id: "review",
+            name: "Review & Polish (Ollama)",
+            type: "n8n-nodes-base.httpRequest",
+            typeVersion: 4.2,
+            position: [1120, 300]
+          },
+          {
+            parameters: { jsCode: finalJsCode },
+            id: "final-parse",
+            name: "Final Content Output",
+            type: "n8n-nodes-base.code",
+            typeVersion: 2,
+            position: [1340, 300]
+          }
+        ],
+        connections: {
+          "Manual Trigger": { main: [[{ node: "Content Parameters", type: "main", index: 0 }]] },
+          "Content Parameters": { main: [[{ node: "Generate All Platform Content (Ollama)", type: "main", index: 0 }]] },
+          "Generate All Platform Content (Ollama)": { main: [[{ node: "Parse Content JSON", type: "main", index: 0 }]] },
+          "Parse Content JSON": { main: [[{ node: "Review & Polish (Ollama)", type: "main", index: 0 }]] },
+          "Review & Polish (Ollama)": { main: [[{ node: "Final Content Output", type: "main", index: 0 }]] }
+        },
+        settings: { executionOrder: "v1" },
+        tags: [{ name: "AI" }, { name: "Ollama" }, { name: "Social Media" }, { name: "Content" }]
+      };
+    }
+
+    // =========================================================================
+    // 3. CONTENT GENERATION ENGINE (TAILORED DRAFT VS POLISHED PASSES)
+    // =========================================================================
+    function synthesizeSocialContent() {
+      const topic = state.topic.trim() || "Benefits of self-hosting AI models";
+      const voiceLower = state.brandVoice.toLowerCase();
+      const audience = state.targetAudience.trim() || "developers, sysadmins, tech enthusiasts";
+      const model = state.model;
+
+      const isIrreverent = voiceLower.includes("irreverent") || voiceLower.includes("witty") || voiceLower.includes("meme");
+      const isPrivacy = voiceLower.includes("privacy") || voiceLower.includes("open source") || voiceLower.includes("homelab");
+
+      // Generate Draft (Pass 1 - slightly rougher, occasional filler/length issues)
+      const draft = {
+        twitter: isIrreverent
+          ? `Stop renting intelligence by the token. Running ${model} locally means zero rate limits, zero data leaks, and 100% control over ${topic.toLowerCase()}. Your GPU deserves better than just rendering frames. #SelfHosted #OpenSource #LocalAI`
+          : `Exploring ${topic}: full data ownership, predictable latency, and zero per-token API surprises for ${audience}. #AI #OpenSource #SelfHosting`,
+
+        linkedin: `Many teams default to third-party APIs when exploring ${topic.toLowerCase()}, without calculating the long-term privacy and cost trade-offs.\n\nBy running open-weights models like ${model} on your own infrastructure, ${audience} gain deterministic performance, air-gapped data privacy, and zero vendor lock-in.\n\nWhether you're prototyping internal tools or scaling production inference, owning your weights changes the economics of AI.\n\n#OpenSource #AIInfrastructure #SelfHosting #DevOps`,
+
+        reddit_title: `Why we moved ${topic.toLowerCase()} in-house using ${model} (and what surprised us)`,
+
+        reddit_body: `Hey folks — wanted to share a few practical takeaways for ${audience} looking into ${topic}.\n\n1. **Privacy & Compliance**: Sensitive logs and proprietary code never leave your VPC or home rack.\n2. **Zero Rate-Limit Anxiety**: Batch jobs run overnight without waking up to a surprise billing alert.\n3. **Quantization Magic**: Modern 4-bit/8-bit quants fit comfortably on consumer GPUs while keeping quality surprisingly sharp.\n\nCurious what stack everyone else is running — Ollama, vLLM, or llama.cpp?`,
+
+        instagram_caption: `Your data belongs on your hardware. 🔒⚡ Diving deep into ${topic} with ${model} running locally—no cloud middleman required. Built for ${audience}. 🚀\n\n#SelfHosted #LocalLLM #OpenSourceAI #PrivacyFirst #LinuxAdmin #Homelab #Developers`
+      };
+
+      // Generate Polished (Pass 2 - tightened Twitter char count, punchier hooks, clean hashtags)
+      const polished = {
+        twitter: isIrreverent
+          ? `Stop renting intelligence by the token. Running ${model} locally for ${topic.toLowerCase()} = zero rate limits, zero telemetry, and full root control. Your GPU was built for this. #LocalAI #OpenSource #SelfHosted`
+          : `Why ${audience} are embracing ${topic.toLowerCase()}: complete data privacy, predictable latency, and zero per-token billing surprises with ${model}. #OpenSource #AI #SelfHosting`,
+
+        linkedin: `Most engineering teams default to proprietary cloud APIs when tackling ${topic.toLowerCase()}—often overlooking data sovereignty, rate limits, and runaway token costs.\n\nDeploying open-weights models like ${model} on dedicated or local hardware gives ${audience} three immediate advantages:\n• Complete data privacy: Proprietary prompts and payloads never leave your network.\n• Predictable economics: Fixed hardware costs replace volatile per-token billing.\n• Full stack control: Pin exact model versions without silent upstream behavior shifts.\n\nSelf-hosting isn't just a hobbyist flex anymore—it's a pragmatic architectural choice.\n\n#OpenSourceAI #SelfHosting #SoftwareEngineering #DevOps #Privacy`,
+
+        reddit_title: `[Discussion] Practical lessons from ${topic.toLowerCase()} with ${model}`,
+
+        reddit_body: `For ${audience} evaluating ${topic}, here is a quick breakdown of what actually matters once you move past the initial hello-world:\n\n- **Data Sovereignty**: Prompts, embeddings, and internal docs stay strictly inside your perimeter.\n- **Throughput vs. Latency**: With Ollama (${model}), local inference eliminates WAN round-trips for small-to-medium context workloads.\n- **Model Pinning**: No unexpected deprecations or silent guardrails breaking your JSON pipelines.\n\nIf you're self-hosting today, what's your current hardware + inference engine setup?`,
+
+        instagram_caption: `No cloud middlemen. No token anxiety. Just pure local compute. 🖥️⚡\n\nHere’s why ${audience} are leaning into ${topic} using ${model} on their own hardware. Own your weights, own your privacy. 🔐✨\n\n#LocalAI #Ollama #OpenSource #SelfHosting #PrivacyMatters #SysAdmin #TechCommunity #DeveloperLife`
+      };
+
+      // Ensure Twitter strictly <= 280 chars
+      if (polished.twitter.length > 280) {
+        polished.twitter = polished.twitter.slice(0, 276) + "...";
+      }
+
+      return { draft, final: polished };
+    }
+
+    // =========================================================================
+    // 4. RENDERING: WORKFLOW GRAPH NODES
+    // =========================================================================
+    function getNodeIconSvg(type) {
+      switch (type) {
+        case "play":
+          return `<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg>`;
+        case "sliders":
+          return `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75"/></svg>`;
+        case "bot":
+          return `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 3v1.5M4.5 8.25H3m18 0h-1.5M4.5 12H3m18 0h-1.5m-15 3.75H3m18 0h-1.5M8.25 19.5V21M12 3v1.5m0 15V21m3.75-18v1.5m0 15V21m-9-1.5h10.5a2.25 2.25 0 002.25-2.25V6.75a2.25 2.25 0 00-2.25-2.25H6.75A2.25 2.25 0 004.5 6.75v10.5a2.25 2.25 0 002.25 2.25z"/></svg>`;
+        case "code":
+          return `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.25 6.75L22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3l-4.5 16.5"/></svg>`;
+        case "sparkles":
+          return `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg>`;
+        default:
+          return `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>`;
+      }
+    }
+
+    function renderCanvasNodes() {
+      const container = document.getElementById("nodes-container");
+      container.innerHTML = "";
+
+      nodeCatalog.forEach((node) => {
+        const status = state.nodeStatuses[node.id] || "idle";
+        const isSelected = state.selectedNodeId === node.id;
+
+        let statusBadge = `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-400">Idle</span>`;
+        let borderClass = isSelected ? "border-n8n-orange ring-2 ring-n8n-orange/30" : "border-n8n-border hover:border-slate-500";
+        let extraCardClass = "";
+
+        if (status === "running") {
+          statusBadge = `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-n8n-orange/20 text-n8n-orange animate-pulse">Running...</span>`;
+          extraCardClass = "node-running";
+        } else if (status === "success") {
+          statusBadge = `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-emerald-500/20 text-emerald-400">✓ Done</span>`;
+          if (!isSelected) borderClass = "border-emerald-500/50";
+        } else if (status === "warning") {
+          statusBadge = `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-amber-500/20 text-amber-300">⚠ Issue</span>`;
+          if (!isSelected) borderClass = "border-amber-500/40";
+        }
+
+        const card = document.createElement("div");
+        card.style.left = `${node.x}px`;
+        card.style.top = `${node.y}px`;
+        card.style.width = "156px";
+        card.onclick = () => selectNode(node.id);
+        card.className = `absolute rounded-xl bg-n8n-surface/95 backdrop-blur border ${borderClass} ${extraCardClass} p-3 cursor-pointer transition-all shadow-xl flex flex-col justify-between h-[94px]`;
+
+        card.innerHTML = `
+          <!-- Left & Right n8n Connection Ports -->
+          ${node.id !== "trigger" ? `<span class="absolute -left-1.5 top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-slate-600 border-2 border-n8n-bg"></span>` : ""}
+          ${node.id !== "final-parse" ? `<span class="absolute -right-1.5 top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-slate-500 border-2 border-n8n-bg"></span>` : ""}
+
+          <div class="flex items-center justify-between gap-1.5">
+            <div class="w-7 h-7 rounded-lg flex items-center justify-center text-white shrink-0 shadow" style="background-color: ${node.color}">
+              ${getNodeIconSvg(node.icon)}
+            </div>
+            ${statusBadge}
+          </div>
+
+          <div class="mt-2">
+            <p class="text-xs font-semibold text-white truncate" title="${node.name}">${node.shortName}</p>
+            <p class="text-[10px] font-mono text-slate-400 truncate">${node.type.replace("n8n-nodes-base.", "")}</p>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function updateEdgeVisuals(edgeIndex, mode) {
+      const edge = document.getElementById(`edge-${edgeIndex}`);
+      if (!edge) return;
+      edge.classList.remove("edge-idle", "edge-active", "edge-done");
+      edge.classList.add(`edge-${mode}`);
+      edge.setAttribute("marker-end", `url(#arrow-${mode})`);
+    }
+
+    // =========================================================================
+    // 5. NODE INSPECTOR & TABS
+    // =========================================================================
+    function selectNode(nodeId) {
+      state.selectedNodeId = nodeId;
+      renderCanvasNodes();
+      renderNodeInspector();
+      switchLeftTab("inspector");
+    }
+
+    function renderNodeInspector() {
+      const wf = buildWorkflowJson();
+      const nodeJson = wf.nodes.find((n) => n.id === state.selectedNodeId) || wf.nodes[0];
+      const meta = nodeCatalog.find((n) => n.id === state.selectedNodeId) || nodeCatalog[0];
+
+      document.getElementById("inspector-node-pill").textContent = nodeJson.id;
+      document.getElementById("insp-type").textContent = nodeJson.type;
+      document.getElementById("insp-name").textContent = nodeJson.name;
+      document.getElementById("insp-desc").textContent = meta.description;
+      document.getElementById("insp-pos").textContent = `pos: [${nodeJson.position.join(", ")}]`;
+
+      // Status pill
+      const status = state.nodeStatuses[nodeJson.id] || "idle";
+      const badge = document.getElementById("insp-status-badge");
+      badge.textContent = status.toUpperCase();
+      badge.className = "px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold " + (
+        status === "success" ? "bg-emerald-500/20 text-emerald-400" :
+        status === "warning" ? "bg-amber-500/20 text-amber-300" :
+        status === "running" ? "bg-n8n-orange/20 text-n8n-orange" :
+        "bg-slate-700 text-slate-300"
+      );
+
+      // Diagnostic warning if fixes are not yet applied
+      const warningBox = document.getElementById("insp-warning-box");
+      const warningText = document.getElementById("insp-warning-text");
+      if (!state.fixesApplied && ["generate", "parse", "review", "final-parse"].includes(nodeJson.id)) {
+        warningBox.classList.remove("hidden");
+        if (nodeJson.id === "generate" || nodeJson.id === "review") {
+          warningText.textContent = "Missing 'method: \"POST\"' in HTTP Request v4.2 (defaults to GET) and missing 'format: \"json\"' in Ollama request body.";
+        } else {
+          warningText.textContent = "HTTP Request v4.2 auto-parses JSON onto '$input.first().json.response', so 'JSON.parse($input.first().json.data)' will throw a SyntaxError.";
+        }
+      } else {
+        warningBox.classList.add("hidden");
+      }
+
+      // Pretty print node parameters or jsCode
+      if (nodeJson.parameters && nodeJson.parameters.jsCode) {
+        document.getElementById("insp-code").textContent = nodeJson.parameters.jsCode;
+      } else {
+        document.getElementById("insp-code").textContent = JSON.stringify(nodeJson.parameters, null, 2);
+      }
+    }
+
+    function switchLeftTab(tab) {
+      const isParams = tab === "params";
+      document.getElementById("panel-params").classList.toggle("hidden", !isParams);
+      document.getElementById("panel-inspector").classList.toggle("hidden", isParams);
+
+      document.getElementById("left-tab-params").className = isParams
+        ? "px-3 py-2 text-xs font-semibold rounded-t-lg border-t border-x border-n8n-border bg-n8n-surface text-white -mb-px transition"
+        : "px-3 py-2 text-xs font-medium rounded-t-lg text-slate-400 hover:text-slate-200 transition";
+
+      document.getElementById("left-tab-inspector").className = !isParams
+        ? "px-3 py-2 text-xs font-semibold rounded-t-lg border-t border-x border-n8n-border bg-n8n-surface text-white -mb-px transition flex items-center gap-1.5"
+        : "px-3 py-2 text-xs font-medium rounded-t-lg text-slate-400 hover:text-slate-200 transition flex items-center gap-1.5";
+    }
+
+    function switchRightTab(tab) {
+      const isDiag = tab === "diag";
+      document.getElementById("panel-diag").classList.toggle("hidden", !isDiag);
+      document.getElementById("panel-json").classList.toggle("hidden", isDiag);
+
+      document.getElementById("right-tab-diag").className = isDiag
+        ? "px-3 py-2 text-xs font-semibold rounded-t-lg border-t border-x border-n8n-border bg-n8n-surface text-white -mb-px transition flex items-center gap-1.5"
+        : "px-3 py-2 text-xs font-medium rounded-t-lg text-slate-400 hover:text-slate-200 transition flex items-center gap-1.5";
+
+      document.getElementById("right-tab-json").className = !isDiag
+        ? "px-3 py-2 text-xs font-semibold rounded-t-lg border-t border-x border-n8n-border bg-n8n-surface text-white -mb-px transition"
+        : "px-3 py-2 text-xs font-medium rounded-t-lg text-slate-400 hover:text-slate-200 transition";
+    }
+
+    // =========================================================================
+    // 6. DIAGNOSTICS & AUTO-FIXER
+    // =========================================================================
+    function renderDiagnostics() {
+      const items = [
+        {
+          id: "diag-post",
+          title: "Missing HTTP Method: POST",
+          nodes: "Generate & Review Nodes",
+          desc: "n8n-nodes-base.httpRequest v4.2 defaults to GET if 'method' is omitted. Ollama's /api/generate requires POST.",
+          fixed: state.fixesApplied
+        },
+        {
+          id: "diag-parse",
+          title: "v4.2 Response Auto-Parsing Bug",
+          nodes: "Parse Content JSON & Final Output",
+          desc: "HTTP Request v4.2 parses JSON responses directly onto $input.first().json.response rather than a stringified .data field.",
+          fixed: state.fixesApplied
+        },
+        {
+          id: "diag-format",
+          title: "Enable Ollama Native JSON Mode",
+          nodes: "Ollama Request Payloads",
+          desc: "Adding format: 'json' enforces valid JSON grammar at the token sampler level, eliminating markdown fence failures.",
+          fixed: state.fixesApplied
+        },
+        {
+          id: "diag-docker",
+          title: "Docker Localhost Networking",
+          nodes: "Ollama Endpoint URL",
+          desc: state.useDockerHost
+            ? "Configured to use host.docker.internal so containerized n8n can reach Ollama on your host."
+            : "If n8n runs in Docker, toggle 'Running n8n inside Docker?' to map localhost to host.docker.internal.",
+          fixed: state.useDockerHost || state.fixesApplied
+        }
+      ];
+
+      const unresolvedCount = items.filter((i) => !i.fixed).length;
+      document.getElementById("diag-count-pill").textContent = unresolvedCount;
+      document.getElementById("header-health-text").textContent = unresolvedCount === 0
+        ? "All Checks Passed"
+        : `${unresolvedCount} Diagnostic${unresolvedCount > 1 ? "s" : ""} Found`;
+
+      const headerBadge = document.getElementById("header-health-badge");
+      headerBadge.className = unresolvedCount === 0
+        ? "px-2 py-0.5 text-[11px] font-medium rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center gap-1"
+        : "px-2 py-0.5 text-[11px] font-medium rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 flex items-center gap-1";
+
+      const listEl = document.getElementById("diagnostics-list");
+      listEl.innerHTML = items.map((item) => `
+        <div class="p-3 rounded-xl border ${item.fixed ? "bg-emerald-500/5 border-emerald-500/25" : "bg-n8n-bg border-amber-500/30"} transition">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h4 class="text-xs font-semibold ${item.fixed ? "text-emerald-300" : "text-amber-200"}">${item.title}</h4>
+              <span class="text-[10px] font-mono text-slate-400">${item.nodes}</span>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${item.fixed ? "bg-emerald-500/20 text-emerald-400" : "bg-amber-500/20 text-amber-300"}">
+              ${item.fixed ? "✓ Fixed" : "Needs Fix"}
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-300 mt-1.5 leading-relaxed">${item.desc}</p>
+        </div>
+      `).join("");
+    }
+
+    function toggleAutoFix() {
+      state.fixesApplied = !state.fixesApplied;
+
+      const btnLabel = document.getElementById("btn-fix-label");
+      const btnFix = document.getElementById("btn-fix-toggle");
+      const inlineBtn = document.getElementById("diag-inline-fix-btn");
+      const modeIndicator = document.getElementById("exec-mode-indicator");
+      const jsonStatusLabel = document.getElementById("json-status-label");
+
+      if (state.fixesApplied) {
+        btnLabel.textContent = "Fixes Applied (Revert)";
+        btnFix.className = "px-3 py-2 rounded-lg text-xs font-medium border border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25 transition flex items-center gap-1.5";
+        inlineBtn.textContent = "Revert to Original";
+        modeIndicator.textContent = "Schema Mode: Patched & Production-Ready";
+        modeIndicator.className = "text-emerald-400";
+        jsonStatusLabel.textContent = "● Patched Schema (POST + Native JSON + Fixed Parser)";
+        jsonStatusLabel.className = "font-mono text-emerald-400";
+
+        ["generate", "parse", "review", "final-parse"].forEach((id) => {
+          if (state.nodeStatuses[id] === "warning") state.nodeStatuses[id] = "idle";
+        });
+        showToast("Applied all recommended n8n v4.2 & Ollama fixes!", "success");
+      } else {
+        btnLabel.textContent = "Apply Recommended Fixes";
+        btnFix.className = "px-3 py-2 rounded-lg text-xs font-medium border border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 transition flex items-center gap-1.5";
+        inlineBtn.textContent = "Fix All Issues";
+        modeIndicator.textContent = "Schema Mode: Original (With Bugs)";
+        modeIndicator.className = "text-amber-400";
+        jsonStatusLabel.textContent = "● Original Schema (4 issues present)";
+        jsonStatusLabel.className = "font-mono text-amber-400";
+
+        ["generate", "parse", "review", "final-parse"].forEach((id) => {
+          if (state.nodeStatuses[id] === "idle") state.nodeStatuses[id] = "warning";
+        });
+        showToast("Reverted workflow JSON to original state.", "info");
+      }
+
+      refreshAllViews();
+    }
+
+    // =========================================================================
+    // 7. SOCIAL PREVIEWS RENDERING
+    // =========================================================================
+    function setOutputStage(stage) {
+      state.outputStage = stage;
+      document.getElementById("btn-view-draft").className = stage === "draft"
+        ? "px-2 py-1 rounded-md bg-n8n-panel text-white font-medium shadow"
+        : "px-2 py-1 rounded-md text-slate-400 hover:text-white transition";
+      document.getElementById("btn-view-final").className = stage === "final"
+        ? "px-2 py-1 rounded-md bg-n8n-panel text-white font-medium shadow"
+        : "px-2 py-1 rounded-md text-slate-400 hover:text-white transition";
+
+      const pill = document.getElementById("polish-stage-pill");
+      if (stage === "final") {
+        pill.textContent = "Reviewed & Polished";
+        pill.className = "px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30";
+      } else {
+        pill.textContent = "Initial Draft (temp 0.7)";
+        pill.className = "px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-500/15 text-sky-400 border border-sky-500/30";
+      }
+
+      renderSocialPreviews();
+    }
+
+    function renderSocialPreviews() {
+      if (!state.generatedContent) {
+        state.generatedContent = synthesizeSocialContent();
+      }
+      const data = state.generatedContent[state.outputStage];
+      const tweetLen = data.twitter.length;
+      const tweetValid = tweetLen <= 280;
+
+      const container = document.getElementById("social-cards-container");
+      container.innerHTML = `
+        <!-- X / Twitter Card -->
+        <div class="rounded-xl bg-n8n-surface border border-n8n-border p-3.5 space-y-2.5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-lg bg-black border border-slate-700 flex items-center justify-center text-white text-xs font-bold">𝕏</span>
+              <span class="text-xs font-semibold text-white">X / Twitter Post</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-mono ${tweetValid ? "text-emerald-400" : "text-rose-400"}">${tweetLen}/280</span>
+              <button onclick="copyPlatformText('twitter')" class="px-2 py-1 rounded bg-n8n-panel hover:bg-slate-700 text-[11px] text-slate-200 border border-n8n-border transition">Copy</button>
+            </div>
+          </div>
+          <p class="text-xs text-slate-200 leading-relaxed whitespace-pre-line">${escapeHtml(data.twitter)}</p>
+        </div>
+
+        <!-- LinkedIn Card -->
+        <div class="rounded-xl bg-n8n-surface border border-n8n-border p-3.5 space-y-2.5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-lg bg-[#0a66c2] flex items-center justify-center text-white text-xs font-bold">in</span>
+              <span class="text-xs font-semibold text-white">LinkedIn Post</span>
+            </div>
+            <button onclick="copyPlatformText('linkedin')" class="px-2 py-1 rounded bg-n8n-panel hover:bg-slate-700 text-[11px] text-slate-200 border border-n8n-border transition">Copy</button>
+          </div>
+          <p class="text-xs text-slate-200 leading-relaxed whitespace-pre-line">${escapeHtml(data.linkedin)}</p>
+        </div>
+
+        <!-- Reddit Card -->
+        <div class="rounded-xl bg-n8n-surface border border-n8n-border p-3.5 space-y-2.5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-lg bg-[#ff4500] flex items-center justify-center text-white text-xs font-bold">r/</span>
+              <span class="text-xs font-semibold text-white">Reddit Thread</span>
+            </div>
+            <button onclick="copyPlatformText('reddit')" class="px-2 py-1 rounded bg-n8n-panel hover:bg-slate-700 text-[11px] text-slate-200 border border-n8n-border transition">Copy</button>
+          </div>
+          <div class="p-2.5 rounded-lg bg-n8n-bg border border-n8n-border space-y-1.5">
+            <p class="text-xs font-semibold text-orange-300">${escapeHtml(data.reddit_title)}</p>
+            <p class="text-xs text-slate-300 leading-relaxed whitespace-pre-line">${escapeHtml(data.reddit_body)}</p>
+          </div>
+        </div>
+
+        <!-- Instagram Card -->
+        <div class="rounded-xl bg-n8n-surface border border-n8n-border p-3.5 space-y-2.5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-lg bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-600 flex items-center justify-center text-white text-xs font-bold">IG</span>
+              <span class="text-xs font-semibold text-white">Instagram Caption</span>
+            </div>
+            <button onclick="copyPlatformText('instagram')" class="px-2 py-1 rounded bg-n8n-panel hover:bg-slate-700 text-[11px] text-slate-200 border border-n8n-border transition">Copy</button>
+          </div>
+          <p class="text-xs text-slate-200 leading-relaxed whitespace-pre-line">${escapeHtml(data.instagram_caption)}</p>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 8. STEP-BY-STEP WORKFLOW SIMULATION
+    // =========================================================================
+    async function runSimulation() {
+      if (state.isRunning) return;
+      state.isRunning = true;
+
+      const runBtn = document.getElementById("btn-run-workflow");
+      const runLabel = document.getElementById("run-label");
+      const statusLine = document.getElementById("exec-status-line");
+      const timerEl = document.getElementById("exec-timer");
+
+      runBtn.disabled = true;
+      runBtn.classList.add("opacity-75", "cursor-not-allowed");
+      runLabel.textContent = "Executing...";
+
+      // Reset all nodes & edges
+      nodeCatalog.forEach((n) => (state.nodeStatuses[n.id] = "idle"));
+      for (let i = 0; i < 5; i++) updateEdgeVisuals(i, "idle");
+      renderCanvasNodes();
+
+      const startTime = performance.now();
+      const timerInterval = setInterval(() => {
+        const elapsed = ((performance.now() - startTime) / 1000).toFixed(2);
+        timerEl.textContent = `Latency: ${elapsed}s`;
+      }, 60);
+
+      const steps = [
+        {
+          id: "trigger",
+          edgeOut: 0,
+          delay: 350,
+          log: "Step 1/6: Manual Trigger fired. Initializing execution context..."
+        },
+        {
+          id: "config",
+          edgeOut: 1,
+          delay: 420,
+          log: `Step 2/6: Loaded parameters (topic="${state.topic.slice(0, 32)}...")`
+        },
+        {
+          id: "generate",
+          edgeOut: 2,
+          delay: 950,
+          log: `Step 3/6: POST ${state.hostUrl}/api/generate (${state.model}, temp=0.7)...`
+        },
+        {
+          id: "parse",
+          edgeOut: 3,
+          delay: 400,
+          log: "Step 4/6: Extracted JSON keys [twitter, linkedin, reddit_title, reddit_body, instagram_caption]."
+        },
+        {
+          id: "review",
+          edgeOut: 4,
+          delay: 900,
+          log: `Step 5/6: POST ${state.hostUrl}/api/generate (${state.model}, temp=0.2) — Auditing tone & grammar...`
+        },
+        {
+          id: "final-parse",
+          edgeOut: null,
+          delay: 400,
+          log: "Step 6/6: Final Content Output complete! All 4 social platform assets polished (reviewed: true)."
+        }
+      ];
+
+      for (const step of steps) {
+        state.nodeStatuses[step.id] = "running";
+        statusLine.textContent = step.log;
+        renderCanvasNodes();
+        if (state.selectedNodeId === step.id) renderNodeInspector();
+
+        await sleep(step.delay);
+
+        state.nodeStatuses[step.id] = "success";
+        if (step.edgeOut !== null) {
+          updateEdgeVisuals(step.edgeOut, "active");
+          await sleep(180);
+          updateEdgeVisuals(step.edgeOut, "done");
+        }
+        renderCanvasNodes();
+      }
+
+      clearInterval(timerInterval);
+      state.generatedContent = synthesizeSocialContent();
+      setOutputStage("final");
+      renderNodeInspector();
+
+      runBtn.disabled = false;
+      runBtn.classList.remove("opacity-75", "cursor-not-allowed");
+      runLabel.textContent = "Execute Workflow";
+      state.isRunning = false;
+
+      showToast("Workflow execution finished! Social posts updated.", "success");
+    }
+
+    // =========================================================================
+    // 9. UTILITIES: SYNC, CLIPBOARD, DOWNLOAD, TOASTS
+    // =========================================================================
+    function syncWorkflowState() {
+      state.topic = document.getElementById("input-topic").value;
+      state.brandVoice = document.getElementById("input-voice").value;
+      state.targetAudience = document.getElementById("input-audience").value;
+      state.model = document.getElementById("input-model").value;
+      state.hostUrl = document.getElementById("input-host").value;
+
+      state.generatedContent = synthesizeSocialContent();
+      refreshAllViews();
+    }
+
+    function toggleDockerHost(checked) {
+      state.useDockerHost = checked;
+      const hostInput = document.getElementById("input-host");
+      if (checked && hostInput.value.includes("localhost")) {
+        hostInput.value = hostInput.value.replace("localhost", "host.docker.internal");
+      } else if (!checked && hostInput.value.includes("host.docker.internal")) {
+        hostInput.value = hostInput.value.replace("host.docker.internal", "localhost");
+      }
+      state.hostUrl = hostInput.value;
+      refreshAllViews();
+    }
+
+    function loadSamplePreset() {
+      presetIndex = (presetIndex + 1) % samplePresets.length;
+      const p = samplePresets[presetIndex];
+      document.getElementById("input-topic").value = p.topic;
+      document.getElementById("input-voice").value = p.voice;
+      document.getElementById("input-audience").value = p.audience;
+      syncWorkflowState();
+      showToast(`Loaded sample topic: "${p.topic}"`, "info");
+    }
+
+    function refreshAllViews() {
+      renderCanvasNodes();
+      renderNodeInspector();
+      renderDiagnostics();
+      renderSocialPreviews();
+      document.getElementById("live-json-viewer").textContent = JSON.stringify(buildWorkflowJson(), null, 2);
+    }
+
+    function copyTextToClipboard(text, successMsg) {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand("copy");
+        showToast(successMsg, "success");
+      } catch (err) {
+        showToast("Unable to copy to clipboard.", "error");
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function copyPlatformText(platform) {
+      const data = state.generatedContent[state.outputStage];
+      let text = "";
+      if (platform === "twitter") text = data.twitter;
+      if (platform === "linkedin") text = data.linkedin;
+      if (platform === "reddit") text = `${data.reddit_title}\n\n${data.reddit_body}`;
+      if (platform === "instagram") text = data.instagram_caption;
+      copyTextToClipboard(text, `Copied ${platform.toUpperCase()} content to clipboard!`);
+    }
+
+    function copyWorkflowJson() {
+      const jsonStr = JSON.stringify(buildWorkflowJson(), null, 2);
+      copyTextToClipboard(jsonStr, "Copied n8n workflow JSON! Paste directly onto your n8n canvas.");
+    }
+
+    function downloadWorkflowJson() {
+      const jsonStr = JSON.stringify(buildWorkflowJson(), null, 2);
+      const blob = new Blob([jsonStr], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = state.fixesApplied
+        ? "ai-social-media-ollama-fixed.json"
+        : "ai-social-media-ollama.json";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("Downloaded n8n workflow JSON file.", "success");
+    }
+
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-container");
+      const toast = document.createElement("div");
+      const borderColor = type === "success" ? "border-emerald-500/40" : type === "error" ? "border-rose-500/40" : "border-slate-600";
+      const dotColor = type === "success" ? "bg-emerald-400" : type === "error" ? "bg-rose-400" : "bg-n8n-orange";
+
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-n8n-surface/95 backdrop-blur border ${borderColor} shadow-2xl text-xs text-white transition-all duration-300 translate-y-2 opacity-0`;
+      toast.innerHTML = `<span class="w-2 h-2 rounded-full ${dotColor} shrink-0"></span><span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove("translate-y-2", "opacity-0");
+      });
+
+      setTimeout(() => {
+        toast.classList.add("opacity-0", "translate-y-2");
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function sleep(ms) {
+      return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    // Initialize Studio on Load
+    window.addEventListener("DOMContentLoaded", () => {
+      refreshAllViews();
+    });
+  </script>
+</body>
+</html>
