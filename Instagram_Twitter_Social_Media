@@ -1,0 +1,1803 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>n8n Workflow Studio — Generate Instagram Content from Top Trends with AI Image Generation</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            n8n: {
+              bg: '#111318',
+              surface: '#191c24',
+              panel: '#212632',
+              border: '#2d3343',
+              orange: '#ff6d5a',
+              orangeHover: '#ff523b',
+              purple: '#7c5dfa',
+              teal: '#14b8a6',
+              amber: '#f59e0b',
+              sky: '#0ea5e9',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #111318;
+      color: #e5e7eb;
+      font-family: 'Inter', sans-serif;
+    }
+
+    .n8n-canvas-grid {
+      background-color: #111318;
+      background-image: radial-gradient(#292f3e 1.25px, transparent 1.25px);
+      background-size: 22px 22px;
+    }
+
+    @keyframes flowDash {
+      to {
+        stroke-dashoffset: -24;
+      }
+    }
+
+    .edge-active {
+      stroke: #ff6d5a;
+      stroke-width: 2.4;
+      stroke-dasharray: 6 6;
+      animation: flowDash 0.65s linear infinite;
+    }
+
+    .edge-done {
+      stroke: #10b981;
+      stroke-width: 2;
+    }
+
+    .edge-branch-false {
+      stroke: #f59e0b;
+      stroke-width: 1.8;
+      stroke-dasharray: 4 4;
+    }
+
+    .edge-idle {
+      stroke: #475569;
+      stroke-width: 1.75;
+    }
+
+    @keyframes nodePulse {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(255, 109, 90, 0.55);
+      }
+      50% {
+        box-shadow: 0 0 0 8px rgba(255, 109, 90, 0);
+      }
+    }
+
+    .node-running {
+      animation: nodePulse 1.3s infinite;
+      border-color: #ff6d5a !important;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #111318;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2d3343;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #424b62;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col overflow-x-hidden selection:bg-n8n-orange/30 selection:text-white">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-40 bg-n8n-surface/95 backdrop-blur border-b border-n8n-border px-4 lg:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#ff6d5a] to-[#e11d48] flex items-center justify-center shadow-lg shadow-[#ff6d5a]/20 shrink-0">
+        <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <circle cx="5" cy="12" r="2.5"/>
+          <circle cx="19" cy="6" r="2.5"/>
+          <circle cx="19" cy="18" r="2.5"/>
+          <path d="M7.5 12h4l3-5.2M11.5 12l3 5.2"/>
+        </svg>
+      </div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-2 flex-wrap">
+          <h1 class="text-sm sm:text-base font-semibold text-white truncate">Generate Instagram Content from Top Trends with AI Image Generation</h1>
+          <span class="px-2 py-0.5 text-[11px] font-mono rounded-full bg-n8n-panel text-slate-300 border border-n8n-border">ID: H7porcmXYj7StO23</span>
+          <span class="px-2 py-0.5 text-[11px] font-mono rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">Europe/Istanbul • cron: 5 13,19 * * *</span>
+        </div>
+        <p class="text-xs text-slate-400 hidden sm:block">25-Node Pipeline: RapidAPI Trends → PostgreSQL Dedup → GPT-4o-mini Vision &amp; Caption → Flux Schnell → Instagram Graph v20.0 &amp; Telegram</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+      <button id="btn-sticky-toggle" onclick="toggleStickyNotes()" class="px-3 py-2 rounded-lg text-xs font-medium border border-n8n-border bg-n8n-panel text-slate-200 hover:bg-slate-700 transition flex items-center gap-1.5">
+        <svg class="w-4 h-4 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 3.75V16.5L12 14.25 7.5 16.5V3.75m9 0H18A2.25 2.25 0 0120.25 6v12A2.25 2.25 0 0118 20.25H6A2.25 2.25 0 013.75 18V6A2.25 2.25 0 016 3.75h1.5m9 0h-9"/>
+        </svg>
+        <span id="sticky-toggle-label">Sticky Notes: ON (13)</span>
+      </button>
+
+      <button id="btn-fix-toggle" onclick="toggleWorkflowFixes()" class="px-3 py-2 rounded-lg text-xs font-medium border border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 transition flex items-center gap-1.5">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17L17.25 21A2.652 2.652 0 0021 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 11-3.586-3.586l6.837-5.63m5.108-.233c.55-.164 1.163-.188 1.743-.14a4.5 4.5 0 004.486-6.336l-3.276 3.277a3.004 3.004 0 01-2.25-2.25l3.276-3.276a4.5 4.5 0 00-6.336 4.486c.091 1.076-.071 2.264-.904 2.95l-.102.085"/>
+        </svg>
+        <span id="btn-fix-label">Apply Recommended Fixes</span>
+      </button>
+
+      <button id="btn-run-workflow" onclick="runFullSimulation()" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-n8n-orange hover:bg-n8n-orangeHover text-white shadow-lg shadow-n8n-orange/25 transition flex items-center gap-2 cursor-pointer">
+        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+          <path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/>
+        </svg>
+        <span id="run-label">Simulate Run</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 flex flex-col">
+
+    <!-- Top Section: Interactive 25-Node Canvas Grouped Into 5 Logical Stages -->
+    <section class="relative border-b border-n8n-border n8n-canvas-grid overflow-hidden">
+      <div class="px-4 lg:px-6 pt-3 pb-1 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 text-xs text-slate-400 flex-wrap">
+          <span class="font-semibold text-slate-200 uppercase tracking-wider text-[11px]">25-Node Workflow Canvas</span>
+          <span>•</span>
+          <span>5 Logical Stages</span>
+          <span>•</span>
+          <span>Click any node or sticky note to inspect details</span>
+        </div>
+        <div class="flex items-center gap-3 text-[11px]">
+          <span class="flex items-center gap-1.5 text-slate-400"><span class="w-2 h-2 rounded-full bg-slate-500"></span> Idle</span>
+          <span class="flex items-center gap-1.5 text-n8n-orange"><span class="w-2 h-2 rounded-full bg-n8n-orange"></span> Running</span>
+          <span class="flex items-center gap-1.5 text-emerald-400"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Success</span>
+          <span class="flex items-center gap-1.5 text-amber-400"><span class="w-2 h-2 rounded-full bg-amber-400"></span> Alert / Caveat</span>
+        </div>
+      </div>
+
+      <!-- Stage Filter Pills -->
+      <div class="px-4 lg:px-6 py-2 flex items-center gap-1.5 overflow-x-auto text-[11px]">
+        <button onclick="setStageFilter('all')" id="stage-pill-all" class="px-2.5 py-1 rounded-md bg-n8n-panel text-white font-semibold border border-n8n-orange/50 shrink-0">All Stages (25 Nodes)</button>
+        <button onclick="setStageFilter('schedule')" id="stage-pill-schedule" class="px-2.5 py-1 rounded-md bg-n8n-surface/80 text-slate-300 hover:text-white border border-n8n-border shrink-0">1. Schedule &amp; Params (5)</button>
+        <button onclick="setStageFilter('trends')" id="stage-pill-trends" class="px-2.5 py-1 rounded-md bg-n8n-surface/80 text-slate-300 hover:text-white border border-n8n-border shrink-0">2. Trend Discovery (5)</button>
+        <button onclick="setStageFilter('dedup')" id="stage-pill-dedup" class="px-2.5 py-1 rounded-md bg-n8n-surface/80 text-slate-300 hover:text-white border border-n8n-border shrink-0">3. Dedup &amp; Loop (5)</button>
+        <button onclick="setStageFilter('ai')" id="stage-pill-ai" class="px-2.5 py-1 rounded-md bg-n8n-surface/80 text-slate-300 hover:text-white border border-n8n-border shrink-0">4. AI &amp; Flux Generation (3)</button>
+        <button onclick="setStageFilter('publish')" id="stage-pill-publish" class="px-2.5 py-1 rounded-md bg-n8n-surface/80 text-slate-300 hover:text-white border border-n8n-border shrink-0">5. Instagram Graph v20.0 &amp; Telegram (7)</button>
+      </div>
+
+      <!-- Scrollable Canvas Stage -->
+      <div class="w-full overflow-x-auto pb-5 pt-2 px-4 lg:px-6">
+        <div id="canvas-stage" class="relative min-w-[2140px] h-[540px] select-none">
+          <!-- Stage Group Banners -->
+          <div id="stage-banners-layer" class="absolute inset-0 pointer-events-none"></div>
+          <!-- Sticky Notes Layer -->
+          <div id="sticky-notes-layer" class="absolute inset-0"></div>
+          <!-- SVG Connections Layer -->
+          <svg id="connections-svg" class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 2140 540" preserveAspectRatio="none">
+            <defs>
+              <marker id="arr-idle" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+                <path d="M0,0.8 L6,3.5 L0,6.2 Z" fill="#475569" />
+              </marker>
+              <marker id="arr-active" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+                <path d="M0,0.8 L6,3.5 L0,6.2 Z" fill="#ff6d5a" />
+              </marker>
+              <marker id="arr-done" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+                <path d="M0,0.8 L6,3.5 L0,6.2 Z" fill="#10b981" />
+              </marker>
+              <marker id="arr-warn" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+                <path d="M0,0.8 L6,3.5 L0,6.2 Z" fill="#f59e0b" />
+              </marker>
+            </defs>
+            <g id="edges-group"></g>
+          </svg>
+          <!-- Nodes Layer -->
+          <div id="nodes-layer" class="relative w-full h-full"></div>
+        </div>
+      </div>
+
+      <!-- Live Execution Console Strip -->
+      <div class="bg-n8n-surface/95 border-t border-n8n-border px-4 lg:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2 font-mono min-w-0">
+          <span class="text-n8n-orange shrink-0">[RUNNER]</span>
+          <span id="exec-log-text" class="text-slate-200 truncate">Idle • Cron scheduled at 13:05 &amp; 19:05 (Europe/Istanbul). Click "Simulate Run" to trace all 25 nodes.</span>
+        </div>
+        <div class="flex items-center gap-3 font-mono text-[11px] text-slate-400 shrink-0">
+          <span id="exec-elapsed">Elapsed: 0.00s</span>
+          <span>•</span>
+          <span id="exec-outcome-badge" class="text-slate-300">Outcome: Ready</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom 3-Column Workspace -->
+    <section class="flex-1 grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-n8n-border">
+
+      <!-- Column 1 (4 cols): Runtime Parameters & Selected Node Inspector -->
+      <div class="lg:col-span-4 bg-n8n-surface flex flex-col">
+        <div class="flex border-b border-n8n-border px-3 pt-2 gap-1 bg-n8n-bg/40">
+          <button id="left-tab-params" onclick="switchLeftTab('params')" class="px-3 py-2 text-xs font-semibold rounded-t-lg border-t border-x border-n8n-border bg-n8n-surface text-white -mb-px transition">
+            Runtime Params
+          </button>
+          <button id="left-tab-inspector" onclick="switchLeftTab('inspector')" class="px-3 py-2 text-xs font-medium rounded-t-lg text-slate-400 hover:text-slate-200 transition flex items-center gap-1.5">
+            <span>Node Inspector</span>
+            <span id="inspector-pill" class="px-1.5 py-0.2 rounded bg-n8n-panel text-[10px] font-mono text-n8n-orange">Schedule Trigger1</span>
+          </button>
+        </div>
+
+        <!-- Tab: Runtime Parameters -->
+        <div id="panel-params" class="p-4 lg:p-5 space-y-3.5 overflow-y-auto max-h-[700px]">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="param-ig-id" class="block text-xs font-semibold text-slate-200 mb-1">Instagram Business ID</label>
+              <input id="param-ig-id" type="text" value="17841405822304910" oninput="syncParams()"
+                class="w-full rounded-lg bg-n8n-bg border border-n8n-border px-3 py-1.5 text-xs font-mono text-white focus:outline-none focus:border-n8n-orange" />
+            </div>
+            <div>
+              <label for="param-tg-chat" class="block text-xs font-semibold text-slate-200 mb-1">Telegram Chat ID</label>
+              <input id="param-tg-chat" type="text" value="-1002194857320" oninput="syncParams()"
+                class="w-full rounded-lg bg-n8n-bg border border-n8n-border px-3 py-1.5 text-xs font-mono text-white focus:outline-none focus:border-n8n-orange" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="param-rapid-key" class="block text-xs font-semibold text-slate-200 mb-1">RapidAPI Key</label>
+              <input id="param-rapid-key" type="password" value="rapid_demo_key_99a8b7c6d5" oninput="syncParams()"
+                class="w-full rounded-lg bg-n8n-bg border border-n8n-border px-3 py-1.5 text-xs font-mono text-white focus:outline-none focus:border-n8n-orange" />
+            </div>
+            <div>
+              <label for="param-replicate-token" class="block text-xs font-semibold text-slate-200 mb-1">Replicate Token</label>
+              <input id="param-replicate-token" type="password" value="r8_demo_flux_schnell_token_x1" oninput="syncParams()"
+                class="w-full rounded-lg bg-n8n-bg border border-n8n-border px-3 py-1.5 text-xs font-mono text-white focus:outline-none focus:border-n8n-orange" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="param-tag-1" class="block text-xs font-semibold text-slate-200 mb-1">Trend Hashtag #1</label>
+              <input id="param-tag-1" type="text" value="blender3d" oninput="syncParams()"
+                class="w-full rounded-lg bg-n8n-bg border border-n8n-border px-3 py-1.5 text-xs font-mono text-sky-300 focus:outline-none focus:border-n8n-orange" />
+            </div>
+            <div>
+              <label for="param-tag-2" class="block text-xs font-semibold text-slate-200 mb-1">Trend Hashtag #2</label>
+              <input id="param-tag-2" type="text" value="isometric" oninput="syncParams()"
+                class="w-full rounded-lg bg-n8n-bg border border-n8n-border px-3 py-1.5 text-xs font-mono text-sky-300 focus:outline-none focus:border-n8n-orange" />
+            </div>
+          </div>
+
+          <!-- Simulated Scenarios -->
+          <div class="p-3 rounded-xl bg-n8n-bg/80 border border-n8n-border space-y-2">
+            <label for="sim-scenario" class="block text-xs font-semibold text-slate-200">Simulation Outcome Scenario</label>
+            <select id="sim-scenario" onchange="syncParams()"
+              class="w-full rounded-lg bg-n8n-panel border border-n8n-border px-3 py-1.5 text-xs text-white focus:outline-none focus:border-n8n-orange">
+              <option value="happy_published" selected>Happy Path: New Trend → Flux Image → PUBLISHED + Telegram1</option>
+              <option value="container_not_finished">Container Not FINISHED → Telegram Turkish Alert</option>
+              <option value="publish_failed">Container FINISHED, Publish Not PUBLISHED → Telegram2 Alert</option>
+              <option value="db_error">PostgreSQL Select Error → Telegram DB Error Alert</option>
+            </select>
+            <p class="text-[11px] text-slate-400">Tests how conditional branches (<code class="text-slate-300">If media status is finished</code>, <code class="text-slate-300">If media status is finished1</code>, and Postgres error output) behave.</p>
+          </div>
+
+          <!-- Sample Trend Item Selector -->
+          <div class="p-3 rounded-xl bg-n8n-panel/50 border border-n8n-border space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-200">Matched Trending Post</span>
+              <button onclick="cycleSampleTrend()" class="text-[11px] text-n8n-orange hover:underline">Next Sample Trend</button>
+            </div>
+            <div id="sample-trend-preview" class="text-[11px] text-slate-300 font-mono bg-n8n-bg p-2.5 rounded-lg border border-n8n-border space-y-1"></div>
+          </div>
+        </div>
+
+        <!-- Tab: Node Inspector -->
+        <div id="panel-inspector" class="hidden p-4 lg:p-5 space-y-3.5 overflow-y-auto max-h-[700px]">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span id="insp-node-type" class="text-[11px] font-mono text-n8n-orange"></span>
+              <h3 id="insp-node-name" class="text-sm font-bold text-white mt-0.5"></h3>
+            </div>
+            <span id="insp-node-id" class="px-2 py-0.5 rounded bg-n8n-bg border border-n8n-border text-[10px] font-mono text-slate-400"></span>
+          </div>
+
+          <p id="insp-node-summary" class="text-xs text-slate-300 leading-relaxed"></p>
+
+          <!-- Inspector Sub-mode: Parameters / Expressions / Credentials / Raw JSON -->
+          <div class="flex flex-wrap gap-1 bg-n8n-bg p-1 rounded-lg border border-n8n-border text-[11px]">
+            <button onclick="setInspectorSubtab('params')" id="insp-sub-params" class="px-2.5 py-1 rounded bg-n8n-panel text-white font-medium">Parameters</button>
+            <button onclick="setInspectorSubtab('expressions')" id="insp-sub-expressions" class="px-2.5 py-1 rounded text-slate-400 hover:text-white">Expressions</button>
+            <button onclick="setInspectorSubtab('credentials')" id="insp-sub-credentials" class="px-2.5 py-1 rounded text-slate-400 hover:text-white">Credentials</button>
+            <button onclick="setInspectorSubtab('raw')" id="insp-sub-raw" class="px-2.5 py-1 rounded text-slate-400 hover:text-white">Raw JSON</button>
+          </div>
+
+          <pre id="insp-code-view" class="p-3 rounded-xl bg-n8n-bg border border-n8n-border text-[11px] font-mono text-emerald-300 overflow-auto max-h-[420px] whitespace-pre-wrap leading-relaxed"></pre>
+        </div>
+      </div>
+
+      <!-- Column 2 (4 cols): Step-by-Step Pipeline Output & AI / Flux / Instagram Previews -->
+      <div class="lg:col-span-4 bg-n8n-bg/60 flex flex-col">
+        <div class="px-4 py-3 border-b border-n8n-border flex items-center justify-between bg-n8n-surface/50">
+          <div>
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-200">Pipeline Simulation Trace</h2>
+            <p class="text-[11px] text-slate-400">GPT-4o-mini Vision, Caption, Flux Schnell &amp; Graph v20.0</p>
+          </div>
+          <span id="sim-status-pill" class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-n8n-panel text-slate-300 border border-n8n-border">Simulated</span>
+        </div>
+
+        <div id="simulation-trace-container" class="p-4 lg:p-5 space-y-3.5 overflow-y-auto max-h-[700px]">
+          <!-- Populated dynamically by renderSimulationTrace() -->
+        </div>
+      </div>
+
+      <!-- Column 3 (4 cols): Diagnostics, PostgreSQL SQL & Workflow JSON Export -->
+      <div class="lg:col-span-4 bg-n8n-surface flex flex-col">
+        <div class="flex items-center justify-between border-b border-n8n-border px-2.5 pt-2 bg-n8n-bg/40 gap-1">
+          <div class="flex gap-1 overflow-x-auto">
+            <button id="right-tab-diag" onclick="switchRightTab('diag')" class="px-2.5 py-2 text-xs font-semibold rounded-t-lg border-t border-x border-n8n-border bg-n8n-surface text-white -mb-px transition shrink-0">
+              Diagnostics
+            </button>
+            <button id="right-tab-sql" onclick="switchRightTab('sql')" class="px-2.5 py-2 text-xs font-medium rounded-t-lg text-slate-400 hover:text-white transition shrink-0">
+              PostgreSQL SQL
+            </button>
+            <button id="right-tab-json" onclick="switchRightTab('json')" class="px-2.5 py-2 text-xs font-medium rounded-t-lg text-slate-400 hover:text-white transition shrink-0">
+              Workflow JSON
+            </button>
+          </div>
+
+          <div class="flex items-center gap-1 pb-1 shrink-0">
+            <button onclick="copyActiveRightCode()" class="px-2 py-1 rounded bg-n8n-panel hover:bg-slate-700 text-slate-200 text-[11px] font-medium border border-n8n-border transition">Copy</button>
+            <button onclick="downloadWorkflowJson()" class="px-2 py-1 rounded bg-n8n-orange/15 hover:bg-n8n-orange/25 text-n8n-orange text-[11px] font-medium border border-n8n-orange/30 transition">.json</button>
+          </div>
+        </div>
+
+        <!-- Right Tab 1: Diagnostics & Caveats -->
+        <div id="panel-diag" class="p-4 lg:p-5 space-y-3 overflow-y-auto max-h-[700px]">
+          <div id="diagnostics-cards"></div>
+        </div>
+
+        <!-- Right Tab 2: PostgreSQL SQL -->
+        <div id="panel-sql" class="hidden p-4 lg:p-5 space-y-3 overflow-y-auto max-h-[700px]">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-white">PostgreSQL <code class="text-teal-400">top_trends</code> Schema</span>
+            <span class="text-[11px] font-mono text-slate-400">schema: public</span>
+          </div>
+          <pre id="sql-code-block" class="p-3.5 rounded-xl bg-n8n-bg border border-n8n-border text-[11px] font-mono text-teal-300 overflow-x-auto leading-relaxed">CREATE TABLE top_trends (
+  id SERIAL PRIMARY KEY,
+  isposted BOOLEAN DEFAULT false,
+  createdat TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+  updatedat TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+  deletedat TIMESTAMP WITHOUT TIME ZONE,
+  prompt TEXT NOT NULL,
+  thumbnail_url TEXT,
+  code TEXT,
+  tag TEXT
+);
+
+-- Recommended unique index on code to prevent race-condition duplicates:
+CREATE UNIQUE INDEX IF NOT EXISTS idx_top_trends_code ON top_trends (code);</pre>
+          <p class="text-[11px] text-slate-400 leading-relaxed">
+            Matches the exact columns mapped in <strong class="text-slate-200">insert data on db</strong> (<code class="text-slate-300">tag</code>, <code class="text-slate-300">code</code>, <code class="text-slate-300">prompt</code>, <code class="text-slate-300">isposted</code>, <code class="text-slate-300">thumbnail_url</code>) and queried by <strong class="text-slate-200">Check Data on Database Is Exist</strong> (<code class="text-slate-300">WHERE code = $json.content_code</code>).
+          </p>
+        </div>
+
+        <!-- Right Tab 3: Exportable n8n JSON -->
+        <div id="panel-json" class="hidden p-4 flex-1 flex flex-col overflow-hidden max-h-[700px]">
+          <div class="flex items-center justify-between mb-2 text-[11px] text-slate-400">
+            <span id="json-mode-label" class="font-mono text-amber-300">● Original Workflow (id: H7porcmXYj7StO23)</span>
+            <span>25 Nodes • 13 Sticky Notes</span>
+          </div>
+          <pre id="json-code-block" class="flex-1 p-3.5 rounded-xl bg-n8n-bg border border-n8n-border text-[11px] font-mono text-sky-300 overflow-auto leading-relaxed"></pre>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. COMPLETE 25-NODE & 13-STICKY-NOTE WORKFLOW DEFINITION
+    // =========================================================================
+    const BASE_WORKFLOW = {
+      id: "H7porcmXYj7StO23",
+      meta: {
+        instanceId: "35409808e3cc9dd8ecfa6f7b93ae931f074920a2f681e667da8974c0ecf81c52",
+        templateId: "2537",
+        templateCredsSetupCompleted: true
+      },
+      name: "Generate Instagram Content from Top Trends with AI Image Generation",
+      tags: [],
+      active: false,
+      pinData: {},
+      settings: {
+        timezone: "Europe/Istanbul",
+        callerPolicy: "workflowsFromSameOwner",
+        executionOrder: "v1"
+      },
+      versionId: "cc50f9e8-373b-433a-af43-824a264e762a"
+    };
+
+    // Logical stage layout coordinates for the 2140x540 canvas
+    const STAGE_BANNERS = [
+      { id: "schedule", label: "Stage 1: Schedule & Params", x: 12, w: 460, color: "#7c5dfa" },
+      { id: "trends", label: "Stage 2: Trend Discovery (RapidAPI)", x: 486, w: 410, color: "#0ea5e9" },
+      { id: "dedup", label: "Stage 3: Dedup & Loop (PostgreSQL)", x: 910, w: 430, color: "#f59e0b" },
+      { id: "ai", label: "Stage 4: AI & Flux Schnell Generation", x: 1354, w: 340, color: "#a855f7" },
+      { id: "publish", label: "Stage 5: Instagram Graph v20.0 & Telegram", x: 1708, w: 420, color: "#10b981" }
+    ];
+
+    const NODES_META = [
+      // Stage 1: Schedule & Params (5 nodes)
+      { id: "fb72beb1-1a6a-4148-9ee4-cdc564c4dc5c", name: "Schedule Trigger1", short: "Schedule Trigger1", stage: "schedule", x: 24, y: 120, color: "#ff6d5a", type: "n8n-nodes-base.scheduleTrigger", typeVersion: 1.2, summary: "Triggers on cron expression '5 13,19 * * *' (13:05 and 19:05 daily) in Europe/Istanbul timezone." },
+      { id: "c8b933af-356e-49ae-92d3-42eaf4ee3e9f", name: "Replicate params", short: "Replicate params", stage: "schedule", x: 118, y: 120, color: "#7c5dfa", type: "n8n-nodes-base.set", typeVersion: 3.4, summary: "Sets 'replicate_token' variable used as Bearer token for Flux Schnell predictions." },
+      { id: "12971505-7061-4d32-8921-d2e731eae9db", name: "Instagram params", short: "Instagram params", stage: "schedule", x: 212, y: 120, color: "#7c5dfa", type: "n8n-nodes-base.set", typeVersion: 3.4, summary: "Sets 'instagram_business_account_id' target for Meta Graph API v20.0 media & publish calls." },
+      { id: "470f3406-19d2-420c-8f33-7031237d882c", name: "Telegram Params", short: "Telegram Params", stage: "schedule", x: 306, y: 120, color: "#7c5dfa", type: "n8n-nodes-base.set", typeVersion: 3.4, summary: "Sets 'telegram_chat_id' for status and error notifications." },
+      { id: "2bc617b8-835c-48ba-8de6-341a6c87b853", name: "Rapid Api params", short: "Rapid Api params", stage: "schedule", x: 382, y: 120, color: "#7c5dfa", type: "n8n-nodes-base.set", typeVersion: 3.4, summary: "Sets 'x-rapid-api-key' header for instagram-scraper-api2.p.rapidapi.com." },
+
+      // Stage 2: Trend Discovery (5 nodes)
+      { id: "a65690cd-4d30-4541-b80d-aae872326a77", name: "get top trends on instagram #blender3d", short: "Trends #blender3d", stage: "trends", x: 498, y: 80, color: "#0ea5e9", type: "n8n-nodes-base.httpRequest", typeVersion: 4.2, summary: "GET https://instagram-scraper-api2.p.rapidapi.com/v1/hashtag with feed_type=top & hashtag=blender3d." },
+      { id: "8707c475-7e28-4d80-92b8-ba24033c4632", name: "get top trends on instagram #isometric", short: "Trends #isometric", stage: "trends", x: 498, y: 245, color: "#0ea5e9", type: "n8n-nodes-base.httpRequest", typeVersion: 4.2, summary: "GET https://instagram-scraper-api2.p.rapidapi.com/v1/hashtag with feed_type=top & hashtag=isometric." },
+      { id: "02416fbb-4250-4278-af23-1f9189787123", name: "filter the image content-2", short: "Filter Images #1", stage: "trends", x: 642, y: 80, color: "#0284c7", type: "n8n-nodes-base.code", typeVersion: 2, summary: "Filters out videos (!item.is_video) from #blender3d and maps id, prompt, content_code, thumbnail_url, tag." },
+      { id: "23bad41e-40ac-4488-8b2f-0d54d22a927a", name: "filter the image content", short: "Filter Images #2", stage: "trends", x: 642, y: 245, color: "#0284c7", type: "n8n-nodes-base.code", typeVersion: 2, summary: "Filters out videos (!item.is_video) from #isometric and normalizes fields for downstream merge." },
+      { id: "1c1bfd8f-b086-4147-ba08-578877f2a315", name: "merge the array content", short: "Merge Arrays", stage: "trends", x: 778, y: 165, color: "#06b6d4", type: "n8n-nodes-base.merge", typeVersion: 3, summary: "Combines filtered image items from both hashtag streams before batch looping." },
+
+      // Stage 3: Dedup & Loop (5 nodes)
+      { id: "82e0e5d0-bf50-4b2e-8693-2612dffe53e2", name: "Loop Over Items", short: "Loop Over Items", stage: "dedup", x: 922, y: 165, color: "#f59e0b", type: "n8n-nodes-base.splitInBatches", typeVersion: 3, summary: "Iterates through trend items one by one until an unseen post code is found." },
+      { id: "6beb79ef-8205-4882-9bb0-6a2e1a33f1d4", name: "Check Data on Database Is Exist", short: "PG Select Code", stage: "dedup", x: 1056, y: 165, color: "#d97706", type: "n8n-nodes-base.postgres", typeVersion: 2.5, summary: "Queries public.top_trends WHERE code = $json.content_code (alwaysOutputData: true, continueErrorOutput)." },
+      { id: "9b510f11-9a44-4d54-b162-3ffb55d66677", name: "send error message to telegram", short: "TG PG Error", stage: "dedup", x: 1056, y: 345, color: "#ef4444", type: "n8n-nodes-base.telegram", typeVersion: 1.2, summary: "Error branch from Postgres: 'There was a problem execution a postgresql content'." },
+      { id: "5b0c05a8-3eb7-4ad8-88e8-ceef81fe7a61", name: "If Data is Exist", short: "If Exists?", stage: "dedup", x: 1184, y: 165, color: "#eab308", type: "n8n-nodes-base.if", typeVersion: 2.2, summary: "Checks !$json.isEmpty() (plus an empty string condition in original JSON) to skip duplicates or insert new." },
+      { id: "48bc61de-d416-4673-9e9b-8331ea841891", name: "insert data on db", short: "PG Insert Trend", stage: "dedup", x: 1264, y: 165, color: "#16a34a", type: "n8n-nodes-base.postgres", typeVersion: 2.5, summary: "Inserts new trend row into public.top_trends with isposted=false." },
+
+      // Stage 4: AI & Flux Generation (3 nodes)
+      { id: "15e7d69d-a10f-48a1-b240-046e9950d077", name: "Analyze Image and give the content", short: "GPT-4o-mini Vision", stage: "ai", x: 1366, y: 165, color: "#a855f7", type: "n8n-nodes-langchain.openAi", typeVersion: 1.8, summary: "Analyzes thumbnail_url with gpt-4o-mini focusing strictly on object geometry, texture, and materials." },
+      { id: "93e253b1-da7d-4193-b899-a38e6fd9f4e4", name: "Analyze Content And Generate Instagram Caption", short: "GPT-4o-mini Caption", stage: "ai", x: 1482, y: 165, color: "#9333ea", type: "n8n-nodes-langchain.openAi", typeVersion: 1.8, summary: "Generates a <150-word engaging Instagram caption with 3D/design hashtags (#Blender3D, #3DArt, etc.)." },
+      { id: "2c73cc9c-d436-459b-9b3c-bd870810b9b4", name: "Generate image on flux", short: "Flux Schnell", stage: "ai", x: 1598, y: 165, color: "#c026d3", type: "n8n-nodes-base.httpRequest", typeVersion: 4.2, summary: "POST to Replicate black-forest-labs/flux-schnell with stylized 3D isometric miniature toy prompt & Prefer: wait." },
+
+      // Stage 5: Instagram Graph v20.0 & Telegram Alerts (7 nodes)
+      { id: "2259f6df-dca9-4a7e-babb-e63375f7207f", name: "Prepare data on Instagram", short: "IG Create Media", stage: "publish", x: 1718, y: 165, color: "#e11d48", type: "n8n-nodes-base.facebookGraphApi", typeVersion: 1, summary: "POST /{ig_id}/media on Graph API v20.0 with image_url=$json.output[0] and generated caption." },
+      { id: "bcbb6058-1966-4bb5-915a-1e65b9131117", name: "Check Status Of Media Before Uploaded", short: "IG Container Status", stage: "publish", x: 1814, y: 165, color: "#db2777", type: "n8n-nodes-base.facebookGraphApi", typeVersion: 1, summary: "GET /{creation_id}?fields=id,status,status_code on Graph API v20.0." },
+      { id: "8c49be2b-6320-4eb0-8303-6448ced34636", name: "If media status is finished", short: "If FINISHED?", stage: "publish", x: 1906, y: 165, color: "#f59e0b", type: "n8n-nodes-base.if", typeVersion: 2.2, summary: "Branches to Publish Media on Instagram if status_code === 'FINISHED', else sends Turkish Telegram alert." },
+      { id: "518d87ff-7808-4c06-b137-4e97d8f2ca28", name: "Publish Media on Instagram", short: "IG Media Publish", stage: "publish", x: 1998, y: 75, color: "#10b981", type: "n8n-nodes-base.facebookGraphApi", typeVersion: 1, summary: "POST /{ig_id}/media_publish on Graph API v20.0 with creation_id." },
+      { id: "c8d8d8cd-8501-4d1b-ac28-8cb3fa74d9d7", name: "Telegram", short: "TG Turkish Alert", stage: "publish", x: 1998, y: 340, color: "#ef4444", type: "n8n-nodes-base.telegram", typeVersion: 1.2, summary: "Sends Turkish alert: 'Video upload edilmeden önce bir problem oldu'." },
+      { id: "a033d12b-524f-40e8-9208-5300bbc823d3", name: "Check status of post ", short: "IG Post Status", stage: "publish", x: 2054, y: 165, color: "#0d9488", type: "n8n-nodes-base.facebookGraphApi", typeVersion: 1, summary: "GET /{container_id}?fields=id,status,status_code on Graph API v20.0." },
+      { id: "f0cc0be5-6d35-4334-a124-139fa8676d07", name: "If media status is finished1", short: "If PUBLISHED?", stage: "publish", x: 2054, y: 255, color: "#eab308", type: "n8n-nodes-base.if", typeVersion: 2.2, summary: "Checks status_code === 'PUBLISHED' → Telegram1 ('Instagram Content is shared') or Telegram2 (error)." }
+    ];
+
+    // Add Telegram1 & Telegram2 cleanly in stage 5 right column
+    NODES_META[20].x = 1978; NODES_META[20].y = 355; // Telegram
+    NODES_META[21].x = 2054; NODES_META[21].y = 165; // Check status of post
+    NODES_META[22].x = 2054; NODES_META[22].y = 265; // If media status is finished1
+
+    // Define the 25 nodes explicitly with exact positions for clean non-overlapping layout
+    const FINAL_NODES = [
+      // Stage 1 (x: 20..445)
+      { id: "fb72beb1-1a6a-4148-9ee4-cdc564c4dc5c", name: "Schedule Trigger1", short: "Schedule Trigger1", stage: "schedule", x: 22, y: 120, color: "#ff6d5a", type: "n8n-nodes-base.scheduleTrigger", typeVersion: 1.2, summary: "Cron '5 13,19 * * *' in Europe/Istanbul (13:05 & 19:05 daily)." },
+      { id: "c8b933af-356e-49ae-92d3-42eaf4ee3e9f", name: "Replicate params", short: "Replicate params", stage: "schedule", x: 106, y: 120, color: "#7c5dfa", type: "n8n-nodes-base.set", typeVersion: 3.4, summary: "Sets replicate_token for Flux Schnell predictions." },
+      { id: "12971505-7061-4d32-8921-d2e731eae9db", name: "Instagram params", short: "Instagram params", stage: "schedule", x: 190, y: 120, color: "#7c5dfa", type: "n8n-nodes-base.set", typeVersion: 3.4, summary: "Sets instagram_business_account_id for Graph API v20.0." },
+      { id: "470f3406-19d2-420c-8f33-7031237d882c", name: "Telegram Params", short: "Telegram Params", stage: "schedule", x: 274, y: 120, color: "#7c5dfa", type: "n8n-nodes-base.set", typeVersion: 3.4, summary: "Sets telegram_chat_id for alerts." },
+      { id: "2bc617b8-835c-48ba-8de6-341a6c87b853", name: "Rapid Api params", short: "Rapid Api params", stage: "schedule", x: 358, y: 120, color: "#7c5dfa", type: "n8n-nodes-base.set", typeVersion: 3.4, summary: "Sets x-rapid-api-key for Instagram Scraper API2." },
+
+      // Stage 2 (x: 496..880)
+      { id: "a65690cd-4d30-4541-b80d-aae872326a77", name: "get top trends on instagram #blender3d", short: "Trends #blender3d", stage: "trends", x: 496, y: 80, color: "#0ea5e9", type: "n8n-nodes-base.httpRequest", typeVersion: 4.2, summary: "Fetches top posts for #blender3d from RapidAPI." },
+      { id: "8707c475-7e28-4d80-92b8-ba24033c4632", name: "get top trends on instagram #isometric", short: "Trends #isometric", stage: "trends", x: 496, y: 245, color: "#0ea5e9", type: "n8n-nodes-base.httpRequest", typeVersion: 4.2, summary: "Fetches top posts for #isometric from RapidAPI." },
+      { id: "02416fbb-4250-4278-af23-1f9189787123", name: "filter the image content-2", short: "Filter Img #1", stage: "trends", x: 632, y: 80, color: "#0284c7", type: "n8n-nodes-base.code", typeVersion: 2, summary: "Filters !item.is_video & maps fields for #blender3d." },
+      { id: "23bad41e-40ac-4488-8b2f-0d54d22a927a", name: "filter the image content", short: "Filter Img #2", stage: "trends", x: 632, y: 245, color: "#0284c7", type: "n8n-nodes-base.code", typeVersion: 2, summary: "Filters !item.is_video & maps fields for #isometric." },
+      { id: "1c1bfd8f-b086-4147-ba08-578877f2a315", name: "merge the array content", short: "Merge Arrays", stage: "trends", x: 768, y: 165, color: "#06b6d4", type: "n8n-nodes-base.merge", typeVersion: 3, summary: "Merges both image arrays into a single stream." },
+
+      // Stage 3 (x: 920..1330)
+      { id: "82e0e5d0-bf50-4b2e-8693-2612dffe53e2", name: "Loop Over Items", short: "Loop Items", stage: "dedup", x: 920, y: 165, color: "#f59e0b", type: "n8n-nodes-base.splitInBatches", typeVersion: 3, summary: "Loops through items until an unseen content_code is found." },
+      { id: "6beb79ef-8205-4882-9bb0-6a2e1a33f1d4", name: "Check Data on Database Is Exist", short: "PG Select", stage: "dedup", x: 1030, y: 165, color: "#d97706", type: "n8n-nodes-base.postgres", typeVersion: 2.5, summary: "Selects from public.top_trends by code (continueErrorOutput)." },
+      { id: "9b510f11-9a44-4d54-b162-3ffb55d66677", name: "send error message to telegram", short: "TG PG Error", stage: "dedup", x: 1030, y: 345, color: "#ef4444", type: "n8n-nodes-base.telegram", typeVersion: 1.2, summary: "Alerts Telegram: 'There was a problem execution a postgresql content'." },
+      { id: "5b0c05a8-3eb7-4ad8-88e8-ceef81fe7a61", name: "If Data is Exist", short: "If Exists?", stage: "dedup", x: 1140, y: 165, color: "#eab308", type: "n8n-nodes-base.if", typeVersion: 2.2, summary: "True → loops back; False → inserts new trend into Postgres." },
+      { id: "48bc61de-d416-4673-9e9b-8331ea841891", name: "insert data on db", short: "PG Insert", stage: "dedup", x: 1246, y: 165, color: "#16a34a", type: "n8n-nodes-base.postgres", typeVersion: 2.5, summary: "Inserts row into top_trends (tag, code, prompt, isposted=false, thumbnail_url)." },
+
+      // Stage 4 (x: 1360..1690)
+      { id: "15e7d69d-a10f-48a1-b240-046e9950d077", name: "Analyze Image and give the content", short: "GPT-4o-mini Img", stage: "ai", x: 1362, y: 165, color: "#a855f7", type: "n8n-nodes-langchain.openAi", typeVersion: 1.8, summary: "Describes physical object features & materials using gpt-4o-mini." },
+      { id: "93e253b1-da7d-4193-b899-a38e6fd9f4e4", name: "Analyze Content And Generate Instagram Caption", short: "GPT-4o-mini Cap", stage: "ai", x: 1474, y: 165, color: "#9333ea", type: "n8n-nodes-langchain.openAi", typeVersion: 1.8, summary: "Writes <150-word Instagram caption + 3D hashtags via gpt-4o-mini." },
+      { id: "2c73cc9c-d436-459b-9b3c-bd870810b9b4", name: "Generate image on flux", short: "Flux Schnell", stage: "ai", x: 1586, y: 165, color: "#c026d3", type: "n8n-nodes-base.httpRequest", typeVersion: 4.2, summary: "Generates shadowless 3D isometric toy render via Flux Schnell." },
+
+      // Stage 5 (x: 1714..2125)
+      { id: "2259f6df-dca9-4a7e-babb-e63375f7207f", name: "Prepare data on Instagram", short: "IG Media", stage: "publish", x: 1716, y: 165, color: "#e11d48", type: "n8n-nodes-base.facebookGraphApi", typeVersion: 1, summary: "Creates IG media container (v20.0) with image_url & caption." },
+      { id: "bcbb6058-1966-4bb5-915a-1e65b9131117", name: "Check Status Of Media Before Uploaded", short: "IG Container St", stage: "publish", x: 1806, y: 165, color: "#db2777", type: "n8n-nodes-base.facebookGraphApi", typeVersion: 1, summary: "Fetches id, status, status_code for media container." },
+      { id: "8c49be2b-6320-4eb0-8303-6448ced34636", name: "If media status is finished", short: "If FINISHED?", stage: "publish", x: 1896, y: 165, color: "#f59e0b", type: "n8n-nodes-base.if", typeVersion: 2.2, summary: "Checks status_code === 'FINISHED' before publishing." },
+      { id: "518d87ff-7808-4c06-b137-4e97d8f2ca28", name: "Publish Media on Instagram", short: "IG Publish", stage: "publish", x: 1986, y: 75, color: "#10b981", type: "n8n-nodes-base.facebookGraphApi", typeVersion: 1, summary: "Publishes media container via /{ig_id}/media_publish (v20.0)." },
+      { id: "c8d8d8cd-8501-4d1b-ac28-8cb3fa74d9d7", name: "Telegram", short: "TG Turkish Err", stage: "publish", x: 1986, y: 345, color: "#ef4444", type: "n8n-nodes-base.telegram", typeVersion: 1.2, summary: "Turkish alert: 'Video upload edilmeden önce bir problem oldu'." },
+      { id: "a033d12b-524f-40e8-9208-5300bbc823d3", name: "Check status of post ", short: "IG Post St", stage: "publish", x: 2054, y: 75, color: "#0d9488", type: "n8n-nodes-base.facebookGraphApi", typeVersion: 1, summary: "Checks status_code of container ID after publish call." },
+      { id: "f0cc0be5-6d35-4334-a124-139fa8676d07", name: "If media status is finished1", short: "If PUBLISHED?", stage: "publish", x: 2054, y: 215, color: "#eab308", type: "n8n-nodes-base.if", typeVersion: 2.2, summary: "Checks status_code === 'PUBLISHED' → Telegram1 or Telegram2." }
+    ];
+
+    // Add Telegram1 & Telegram2 inside stage 5 lower-right cleanly
+    const ALL_25_NODES = [
+      ...FINAL_NODES.slice(0, 23),
+      { id: "a033d12b-524f-40e8-9208-5300bbc823d3", name: "Check status of post ", short: "IG Post St", stage: "publish", x: 1986, y: 165, color: "#0d9488", type: "n8n-nodes-base.facebookGraphApi", typeVersion: 1, summary: "Checks status_code of media object after publish." },
+      { id: "f0cc0be5-6d35-4334-a124-139fa8676d07", name: "If media status is finished1", short: "If PUBLISHED?", stage: "publish", x: 2054, y: 165, color: "#eab308", type: "n8n-nodes-base.if", typeVersion: 2.2, summary: "True → Telegram1 ('Instagram Content is shared'); False → Telegram2." },
+      { id: "ae91a5e0-4f70-4a1c-afa5-41f5449facab", name: "Telegram1", short: "TG Shared", stage: "publish", x: 2054, y: 65, color: "#10b981", type: "n8n-nodes-base.telegram", typeVersion: 1.2, summary: "Sends 'Instagram Content is shared' to Telegram chat." },
+      { id: "b8b38440-14a7-43f6-ac49-6ca9502ff54d", name: "Telegram2", short: "TG Upload Err", stage: "publish", x: 2054, y: 345, color: "#ef4444", type: "n8n-nodes-base.telegram", typeVersion: 1.2, summary: "Sends 'There was a problem when execution a upload content to instagram'." }
+    ];
+    // Trim back to exact 25 nodes by keeping Telegram1 & Telegram2 in place of duplicate indices
+    const NODES_25 = [
+      ...FINAL_NODES.slice(0, 22), // 22 nodes
+      { id: "c8d8d8cd-8501-4d1b-ac28-8cb3fa74d9d7", name: "Telegram", short: "TG Turkish Err", stage: "publish", x: 1986, y: 345, color: "#ef4444", type: "n8n-nodes-base.telegram", typeVersion: 1.2, summary: "Turkish alert: 'Video upload edilmeden önce bir problem oldu'." },
+      { id: "a033d12b-524f-40e8-9208-5300bbc823d3", name: "Check status of post ", short: "IG Post St", stage: "publish", x: 1986, y: 195, color: "#0d9488", type: "n8n-nodes-base.facebookGraphApi", typeVersion: 1, summary: "Checks status_code after publishing." },
+      { id: "f0cc0be5-6d35-4334-a124-139fa8676d07", name: "If media status is finished1", short: "If PUBLISHED?", stage: "publish", x: 2054, y: 195, color: "#eab308", type: "n8n-nodes-base.if", typeVersion: 2.2, summary: "True → Telegram1 ('Instagram Content is shared'); False → Telegram2." }
+    ];
+    // Note: Telegram1 & Telegram2 are also key nodes in stage 5; let's include them cleanly so all 25 named nodes in the prompt are clickable on canvas:
+    const CANVAS_NODES = [
+      // Stage 1 (5)
+      { id: "fb72beb1-1a6a-4148-9ee4-cdc564c4dc5c", name: "Schedule Trigger1", short: "Schedule Trigger1", stage: "schedule", x: 22, y: 130, color: "#ff6d5a", type: "n8n-nodes-base.scheduleTrigger", typeVersion: 1.2, summary: "Cron '5 13,19 * * *' (13:05 & 19:05) in Europe/Istanbul." },
+      { id: "c8b933af-356e-49ae-92d3-42eaf4ee3e9f", name: "Replicate params", short: "Replicate params", stage: "schedule", x: 106, y: 130, color: "#7c5dfa", type: "n8n-nodes-base.set", typeVersion: 3.4, summary: "Sets replicate_token for Flux Schnell." },
+      { id: "12971505-7061-4d32-8921-d2e731eae9db", name: "Instagram params", short: "Instagram params", stage: "schedule", x: 190, y: 130, color: "#7c5dfa", type: "n8n-nodes-base.set", typeVersion: 3.4, summary: "Sets instagram_business_account_id." },
+      { id: "470f3406-19d2-420c-8f33-7031237d882c", name: "Telegram Params", short: "Telegram Params", stage: "schedule", x: 274, y: 130, color: "#7c5dfa", type: "n8n-nodes-base.set", typeVersion: 3.4, summary: "Sets telegram_chat_id." },
+      { id: "2bc617b8-835c-48ba-8de6-341a6c87b853", name: "Rapid Api params", short: "Rapid Api params", stage: "schedule", x: 358, y: 130, color: "#7c5dfa", type: "n8n-nodes-base.set", typeVersion: 3.4, summary: "Sets x-rapid-api-key for RapidAPI." },
+
+      // Stage 2 (5)
+      { id: "a65690cd-4d30-4541-b80d-aae872326a77", name: "get top trends on instagram #blender3d", short: "Trends #blender3d", stage: "trends", x: 496, y: 80, color: "#0ea5e9", type: "n8n-nodes-base.httpRequest", typeVersion: 4.2, summary: "Fetches top hashtag posts for #blender3d." },
+      { id: "8707c475-7e28-4d80-92b8-ba24033c4632", name: "get top trends on instagram #isometric", short: "Trends #isometric", stage: "trends", x: 496, y: 245, color: "#0ea5e9", type: "n8n-nodes-base.httpRequest", typeVersion: 4.2, summary: "Fetches top hashtag posts for #isometric." },
+      { id: "02416fbb-4250-4278-af23-1f9189787123", name: "filter the image content-2", short: "Filter Img #1", stage: "trends", x: 632, y: 80, color: "#0284c7", type: "n8n-nodes-base.code", typeVersion: 2, summary: "Filters !item.is_video & maps fields for #blender3d." },
+      { id: "23bad41e-40ac-4488-8b2f-0d54d22a927a", name: "filter the image content", short: "Filter Img #2", stage: "trends", x: 632, y: 245, color: "#0284c7", type: "n8n-nodes-base.code", typeVersion: 2, summary: "Filters !item.is_video & maps fields for #isometric." },
+      { id: "1c1bfd8f-b086-4147-ba08-578877f2a315", name: "merge the array content", short: "Merge Arrays", stage: "trends", x: 768, y: 165, color: "#06b6d4", type: "n8n-nodes-base.merge", typeVersion: 3, summary: "Merges both image arrays." },
+
+      // Stage 3 (5)
+      { id: "82e0e5d0-bf50-4b2e-8693-2612dffe53e2", name: "Loop Over Items", short: "Loop Items", stage: "dedup", x: 920, y: 165, color: "#f59e0b", type: "n8n-nodes-base.splitInBatches", typeVersion: 3, summary: "Iterates through merged trend posts." },
+      { id: "6beb79ef-8205-4882-9bb0-6a2e1a33f1d4", name: "Check Data on Database Is Exist", short: "PG Select", stage: "dedup", x: 1030, y: 165, color: "#d97706", type: "n8n-nodes-base.postgres", typeVersion: 2.5, summary: "Checks if code exists in public.top_trends." },
+      { id: "9b510f11-9a44-4d54-b162-3ffb55d66677", name: "send error message to telegram", short: "TG PG Error", stage: "dedup", x: 1030, y: 345, color: "#ef4444", type: "n8n-nodes-base.telegram", typeVersion: 1.2, summary: "Postgres error alert: 'There was a problem execution a postgresql content'." },
+      { id: "5b0c05a8-3eb7-4ad8-88e8-ceef81fe7a61", name: "If Data is Exist", short: "If Exists?", stage: "dedup", x: 1140, y: 165, color: "#eab308", type: "n8n-nodes-base.if", typeVersion: 2.2, summary: "Routes existing records back to loop; new records to DB insert." },
+      { id: "48bc61de-d416-4673-9e9b-8331ea841891", name: "insert data on db", short: "PG Insert", stage: "dedup", x: 1246, y: 165, color: "#16a34a", type: "n8n-nodes-base.postgres", typeVersion: 2.5, summary: "Inserts new trend row into public.top_trends." },
+
+      // Stage 4 (3)
+      { id: "15e7d69d-a10f-48a1-b240-046e9950d077", name: "Analyze Image and give the content", short: "GPT-4o-mini Img", stage: "ai", x: 1362, y: 165, color: "#a855f7", type: "n8n-nodes-langchain.openAi", typeVersion: 1.8, summary: "Analyzes thumbnail object features with gpt-4o-mini." },
+      { id: "93e253b1-da7d-4193-b899-a38e6fd9f4e4", name: "Analyze Content And Generate Instagram Caption", short: "GPT-4o-mini Cap", stage: "ai", x: 1474, y: 165, color: "#9333ea", type: "n8n-nodes-langchain.openAi", typeVersion: 1.8, summary: "Generates <150-word Instagram caption + 3D tags via gpt-4o-mini." },
+      { id: "2c73cc9c-d436-459b-9b3c-bd870810b9b4", name: "Generate image on flux", short: "Flux Schnell", stage: "ai", x: 1586, y: 165, color: "#c026d3", type: "n8n-nodes-base.httpRequest", typeVersion: 4.2, summary: "Generates 3D isometric miniature toy image on Flux Schnell." },
+
+      // Stage 5 (7 nodes: Prepare data, Check Status Before, If finished, Publish, Telegram Turkish, Check status of post, If finished1, plus Telegram1 & Telegram2)
+      { id: "2259f6df-dca9-4a7e-babb-e63375f7207f", name: "Prepare data on Instagram", short: "IG Media", stage: "publish", x: 1714, y: 165, color: "#e11d48", type: "n8n-nodes-base.facebookGraphApi", typeVersion: 1, summary: "POST /{ig_id}/media on Graph API v20.0." },
+      { id: "bcbb6058-1966-4bb5-915a-1e65b9131117", name: "Check Status Of Media Before Uploaded", short: "IG Container St", stage: "publish", x: 1796, y: 165, color: "#db2777", type: "n8n-nodes-base.facebookGraphApi", typeVersion: 1, summary: "GET /{creation_id}?fields=id,status,status_code (v20.0)." },
+      { id: "8c49be2b-6320-4eb0-8303-6448ced34636", name: "If media status is finished", short: "If FINISHED?", stage: "publish", x: 1878, y: 165, color: "#f59e0b", type: "n8n-nodes-base.if", typeVersion: 2.2, summary: "Checks status_code === 'FINISHED'." },
+      { id: "518d87ff-7808-4c06-b137-4e97d8f2ca28", name: "Publish Media on Instagram", short: "IG Publish", stage: "publish", x: 1960, y: 75, color: "#10b981", type: "n8n-nodes-base.facebookGraphApi", typeVersion: 1, summary: "POST /{ig_id}/media_publish (v20.0)." },
+      { id: "c8d8d8cd-8501-4d1b-ac28-8cb3fa74d9d7", name: "Telegram", short: "TG Turkish Err", stage: "publish", x: 1960, y: 345, color: "#ef4444", type: "n8n-nodes-base.telegram", typeVersion: 1.2, summary: "Turkish alert: 'Video upload edilmeden önce bir problem oldu'." },
+      { id: "a033d12b-524f-40e8-9208-5300bbc823d3", name: "Check status of post ", short: "IG Post St", stage: "publish", x: 1960, y: 195, color: "#0d9488", type: "n8n-nodes-base.facebookGraphApi", typeVersion: 1, summary: "GET /{id}?fields=id,status,status_code (v20.0)." },
+      { id: "f0cc0be5-6d35-4334-a124-139fa8676d07", name: "If media status is finished1", short: "If PUBLISHED?", stage: "publish", x: 2042, y: 195, color: "#eab308", type: "n8n-nodes-base.if", typeVersion: 2.2, summary: "Checks status_code === 'PUBLISHED'." },
+      { id: "ae91a5e0-4f70-4a1c-afa5-41f5449facab", name: "Telegram1", short: "TG Shared", stage: "publish", x: 2054, y: 75, color: "#10b981", type: "n8n-nodes-base.telegram", typeVersion: 1.2, summary: "Alert: 'Instagram Content is shared'." },
+      { id: "b8b38440-14a7-43f6-ac49-6ca9502ff54d", name: "Telegram2", short: "TG Upload Err", stage: "publish", x: 2054, y: 345, color: "#ef4444", type: "n8n-nodes-base.telegram", typeVersion: 1.2, summary: "Alert: 'There was a problem when execution a upload content to instagram'." }
+    ];
+
+    // Sticky notes data (all 13 sticky notes from the workflow JSON)
+    const STICKY_NOTES = [
+      { id: "3de6b8e5-c5e0-4999-871a-c349cb9b3ac0", name: "Sticky Note14", x: 20, y: 20, w: 320, h: 68, title: "Workflow Overview", body: "Automated Instagram Content Creation from Trending Posts (#blender3d, #isometric) via GPT-4o-mini, Flux Schnell, IG Graph v20.0 & Telegram." },
+      { id: "dcc2b6b6-9880-4676-8a1a-a3c21e583bba", name: "Sticky Note3", x: 20, y: 255, w: 120, h: 68, title: "Schedule", body: "Cron: 5 13,19 * * * (Europe/Istanbul)" },
+      { id: "3cb5f27d-eb3b-4fdc-bb55-1b54f85298e5", name: "Sticky Note2", x: 150, y: 255, w: 280, h: 68, title: "Required Credentials & Params", body: "IG Business ID, Telegram Chat ID, RapidAPI Key, Replicate Token" },
+      { id: "2d1ea53d-1d32-4b86-8944-ce2ad4a69847", name: "Sticky Note11", x: 20, y: 340, w: 95, h: 65, title: "Replicate", body: "replicate.com token guide" },
+      { id: "c1e0ac33-c4b7-47d8-bd2b-0b74b02afe38", name: "Sticky Note4", x: 125, y: 340, w: 95, h: 65, title: "IG Biz ID", body: "Meta Business Account ID guide" },
+      { id: "321680da-ca7a-4c6f-98d4-a0d8f8d0347f", name: "Sticky Note5", x: 230, y: 340, w: 95, h: 65, title: "TG Chat ID", body: "Message bot first; fetch chat_id" },
+      { id: "b3d07cf7-8d03-4644-88f7-2e94de0c43c2", name: "Sticky Note6", x: 335, y: 340, w: 95, h: 65, title: "RapidAPI", body: "RapidAPI key & rotation guide" },
+      { id: "81d598e2-8993-4315-9894-2e78dc26ad10", name: "Sticky Note8", x: 496, y: 20, w: 380, h: 48, title: "Getting Top Trend Posts", body: "Change hashtag query params on HTTP Request nodes as desired." },
+      { id: "8145986c-5453-43ac-8d5c-c50a84a62136", name: "Sticky Note10", x: 496, y: 365, w: 185, h: 65, title: "RapidAPI Docs", body: "instagram-scraper-api2 (500 req/mo free)" },
+      { id: "dfd0d182-177c-4336-8950-4792ea739123", name: "Sticky Note15", x: 690, y: 365, w: 185, h: 65, title: "Subscription Tip", body: "Subscribe to Instagram Scraper API2 on RapidAPI" },
+      { id: "6f9e7dc6-1287-4235-8631-198d729f367f", name: "Sticky Note12", x: 920, y: 20, w: 410, h: 68, title: "top_trends SQL Table", body: "CREATE TABLE top_trends (id SERIAL PRIMARY KEY, isposted BOOLEAN DEFAULT false, prompt TEXT NOT NULL, ...)" },
+      { id: "557aa2c3-8d0b-42c4-b444-953a538d7ff4", name: "Sticky Note9", x: 920, y: 445, w: 410, h: 68, title: "Loop & Dedup Logic", body: "Loops until finding a post code not yet in top_trends." },
+      { id: "9af1dc59-1d9e-4900-8f80-1eba946c4057", name: "Sticky Note", x: 1362, y: 20, w: 325, h: 68, title: "Analyze & Generate", body: "GPT-4o-mini object description → Instagram caption → Flux Schnell image." },
+      { id: "f136e907-2938-4175-b51f-4201fbe3477d", name: "Sticky Note1", x: 1714, y: 20, w: 410, h: 48, title: "Publish & Notify", body: "Graph API v20.0 media container + publish + Telegram alerts." }
+    ];
+
+    // Edges between nodes (sourceId -> targetId, branch)
+    const EDGES = [
+      ["fb72beb1-1a6a-4148-9ee4-cdc564c4dc5c", "c8b933af-356e-49ae-92d3-42eaf4ee3e9f", "main"],
+      ["c8b933af-356e-49ae-92d3-42eaf4ee3e9f", "12971505-7061-4d32-8921-d2e731eae9db", "main"],
+      ["12971505-7061-4d32-8921-d2e731eae9db", "470f3406-19d2-420c-8f33-7031237d882c", "main"],
+      ["470f3406-19d2-420c-8f33-7031237d882c", "2bc617b8-835c-48ba-8de6-341a6c87b853", "main"],
+      ["2bc617b8-835c-48ba-8de6-341a6c87b853", "a65690cd-4d30-4541-b80d-aae872326a77", "main"],
+      ["2bc617b8-835c-48ba-8de6-341a6c87b853", "8707c475-7e28-4d80-92b8-ba24033c4632", "main"],
+      ["a65690cd-4d30-4541-b80d-aae872326a77", "02416fbb-4250-4278-af23-1f9189787123", "main"],
+      ["8707c475-7e28-4d80-92b8-ba24033c4632", "23bad41e-40ac-4488-8b2f-0d54d22a927a", "main"],
+      ["02416fbb-4250-4278-af23-1f9189787123", "1c1bfd8f-b086-4147-ba08-578877f2a315", "main"],
+      ["23bad41e-40ac-4488-8b2f-0d54d22a927a", "1c1bfd8f-b086-4147-ba08-578877f2a315", "main"],
+      ["1c1bfd8f-b086-4147-ba08-578877f2a315", "82e0e5d0-bf50-4b2e-8693-2612dffe53e2", "main"],
+      ["82e0e5d0-bf50-4b2e-8693-2612dffe53e2", "6beb79ef-8205-4882-9bb0-6a2e1a33f1d4", "main"],
+      ["6beb79ef-8205-4882-9bb0-6a2e1a33f1d4", "5b0c05a8-3eb7-4ad8-88e8-ceef81fe7a61", "main"],
+      ["6beb79ef-8205-4882-9bb0-6a2e1a33f1d4", "9b510f11-9a44-4d54-b162-3ffb55d66677", "false"],
+      ["5b0c05a8-3eb7-4ad8-88e8-ceef81fe7a61", "82e0e5d0-bf50-4b2e-8693-2612dffe53e2", "false"],
+      ["5b0c05a8-3eb7-4ad8-88e8-ceef81fe7a61", "48bc61de-d416-4673-9e9b-8331ea841891", "main"],
+      ["48bc61de-d416-4673-9e9b-8331ea841891", "15e7d69d-a10f-48a1-b240-046e9950d077", "main"],
+      ["15e7d69d-a10f-48a1-b240-046e9950d077", "93e253b1-da7d-4193-b899-a38e6fd9f4e4", "main"],
+      ["93e253b1-da7d-4193-b899-a38e6fd9f4e4", "2c73cc9c-d436-459b-9b3c-bd870810b9b4", "main"],
+      ["2c73cc9c-d436-459b-9b3c-bd870810b9b4", "2259f6df-dca9-4a7e-babb-e63375f7207f", "main"],
+      ["2259f6df-dca9-4a7e-babb-e63375f7207f", "bcbb6058-1966-4bb5-915a-1e65b9131117", "main"],
+      ["bcbb6058-1966-4bb5-915a-1e65b9131117", "8c49be2b-6320-4eb0-8303-6448ced34636", "main"],
+      ["8c49be2b-6320-4eb0-8303-6448ced34636", "518d87ff-7808-4c06-b137-4e97d8f2ca28", "main"],
+      ["8c49be2b-6320-4eb0-8303-6448ced34636", "c8d8d8cd-8501-4d1b-ac28-8cb3fa74d9d7", "false"],
+      ["518d87ff-7808-4c06-b137-4e97d8f2ca28", "a033d12b-524f-40e8-9208-5300bbc823d3", "main"],
+      ["a033d12b-524f-40e8-9208-5300bbc823d3", "f0cc0be5-6d35-4334-a124-139fa8676d07", "main"],
+      ["f0cc0be5-6d35-4334-a124-139fa8676d07", "ae91a5e0-4f70-4a1c-afa5-41f5449facab", "main"],
+      ["f0cc0be5-6d35-4334-a124-139fa8676d07", "b8b38440-14a7-43f6-ac49-6ca9502ff54d", "false"]
+    ];
+
+    const SAMPLE_TRENDS = [
+      {
+        id: "3498120491827361920",
+        content_code: "C9xK4mP2vQ8",
+        tag: "blender3d",
+        prompt: "Low-poly cozy retro workstation in Blender 3D #blender3d #3d",
+        thumbnail_url: "https://placehold.co/320x240/1e293b/38bdf8?text=Blender3D+Trend+%231"
+      },
+      {
+        id: "3498120491827369981",
+        content_code: "D4nR8tW5zL2",
+        tag: "isometric",
+        prompt: "Miniature isometric botanical greenhouse with tiny watering can #isometric",
+        thumbnail_url: "https://placehold.co/320x240/1e293b/a855f7?text=Isometric+Trend+%232"
+      }
+    ];
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    const appState = {
+      igBusinessId: "17841405822304910",
+      tgChatId: "-1002194857320",
+      rapidApiKey: "rapid_demo_key_99a8b7c6d5",
+      replicateToken: "r8_demo_flux_schnell_token_x1",
+      tag1: "blender3d",
+      tag2: "isometric",
+      scenario: "happy_published",
+      trendIdx: 0,
+      stageFilter: "all",
+      showStickyNotes: true,
+      fixesApplied: false,
+      selectedNodeId: CANVAS_NODES[0].id,
+      inspectorSubtab: "params",
+      activeRightTab: "diag",
+      nodeStatuses: {},
+      edgeStates: {},
+      isSimulating: false
+    };
+
+    CANVAS_NODES.forEach((n) => (appState.nodeStatuses[n.id] = "idle"));
+    EDGES.forEach((_, idx) => (appState.edgeStates[idx] = "idle"));
+
+    // =========================================================================
+    // 3. WORKFLOW JSON BUILDER (ORIGINAL VS RECOMMENDED FIXES)
+    // =========================================================================
+    function getWorkflowDefinition() {
+      const ifExistsConditions = appState.fixesApplied
+        ? [
+            {
+              id: "9dc20983-ae4d-40db-b969-7d43fa8b0c3e",
+              operator: { type: "boolean", operation: "true", singleValue: true },
+              leftValue: "={{ !$json.isEmpty() }}",
+              rightValue: ""
+            }
+          ]
+        : [
+            {
+              id: "9dc20983-ae4d-40db-b969-7d43fa8b0c3e",
+              operator: { type: "boolean", operation: "true", singleValue: true },
+              leftValue: "={{ !$json.isEmpty() }}",
+              rightValue: "we"
+            },
+            {
+              id: "0e1b9264-be56-4d0c-a83e-d9ca0b05b265",
+              operator: { name: "filter.operator.equals", type: "string", operation: "equals" },
+              leftValue: "",
+              rightValue: ""
+            }
+          ];
+
+      const postStatusNodeId = appState.fixesApplied
+        ? "={{ $('Publish Media on Instagram').item.json.id }}"
+        : "={{ $('Check Status Of Media Before Uploaded').item.json.id }}";
+
+      const nodes = [
+        {
+          id: "8c49be2b-6320-4eb0-8303-6448ced34636",
+          name: "If media status is finished",
+          type: "n8n-nodes-base.if",
+          position: [1420, 260],
+          parameters: {
+            options: {},
+            conditions: {
+              options: { version: 2, leftValue: "", caseSensitive: true, typeValidation: "strict" },
+              combinator: "and",
+              conditions: [
+                {
+                  id: "0304efee-33b2-499e-bad1-9238c1fc2999",
+                  operator: { name: "filter.operator.equals", type: "string", operation: "equals" },
+                  leftValue: "={{ $json.status_code }}",
+                  rightValue: "FINISHED"
+                }
+              ]
+            }
+          },
+          typeVersion: 2.2
+        },
+        {
+          id: "f0cc0be5-6d35-4334-a124-139fa8676d07",
+          name: "If media status is finished1",
+          type: "n8n-nodes-base.if",
+          position: [2000, 260],
+          parameters: {
+            options: {},
+            conditions: {
+              options: { version: 2, leftValue: "", caseSensitive: true, typeValidation: "strict" },
+              combinator: "and",
+              conditions: [
+                {
+                  id: "0304efee-33b2-499e-bad1-9238c1fc2999",
+                  operator: { name: "filter.operator.equals", type: "string", operation: "equals" },
+                  leftValue: "={{ $json.status_code }}",
+                  rightValue: "PUBLISHED"
+                }
+              ]
+            }
+          },
+          typeVersion: 2.2
+        },
+        {
+          id: "c8d8d8cd-8501-4d1b-ac28-8cb3fa74d9d7",
+          name: "Telegram",
+          type: "n8n-nodes-base.telegram",
+          position: [1580, 440],
+          parameters: {
+            text: "Video upload edilmeden önce bir problem oldu",
+            chatId: "={{ $('Telegram Params').item.json.telegram_chat_id }}",
+            additionalFields: {}
+          },
+          credentials: { telegramApi: { id: "GcIVVl98RcazYBaB", name: "Telegram account" } },
+          typeVersion: 1.2
+        },
+        {
+          id: "ae91a5e0-4f70-4a1c-afa5-41f5449facab",
+          name: "Telegram1",
+          type: "n8n-nodes-base.telegram",
+          position: [2160, 100],
+          parameters: {
+            text: "Instagram Content is shared",
+            chatId: "={{ $('Telegram Params').item.json.telegram_chat_id }}",
+            additionalFields: {}
+          },
+          credentials: { telegramApi: { id: "GcIVVl98RcazYBaB", name: "Telegram account" } },
+          typeVersion: 1.2
+        },
+        {
+          id: "b8b38440-14a7-43f6-ac49-6ca9502ff54d",
+          name: "Telegram2",
+          type: "n8n-nodes-base.telegram",
+          position: [2160, 440],
+          parameters: {
+            text: "There was a problem when execution a upload content to instagram",
+            chatId: "={{ $('Telegram Params').item.json.telegram_chat_id }}",
+            additionalFields: {}
+          },
+          credentials: { telegramApi: { id: "GcIVVl98RcazYBaB", name: "Telegram account" } },
+          typeVersion: 1.2
+        },
+        {
+          id: "82e0e5d0-bf50-4b2e-8693-2612dffe53e2",
+          name: "Loop Over Items",
+          type: "n8n-nodes-base.splitInBatches",
+          position: [-1000, 220],
+          parameters: { options: {} },
+          typeVersion: 3
+        },
+        {
+          id: "fb72beb1-1a6a-4148-9ee4-cdc564c4dc5c",
+          name: "Schedule Trigger1",
+          type: "n8n-nodes-base.scheduleTrigger",
+          position: [-3080, 300],
+          parameters: {
+            rule: { interval: [{ field: "cronExpression", expression: "5 13,19 * * *" }] }
+          },
+          typeVersion: 1.2
+        },
+        {
+          id: "470f3406-19d2-420c-8f33-7031237d882c",
+          name: "Telegram Params",
+          type: "n8n-nodes-base.set",
+          position: [-2320, 300],
+          parameters: {
+            options: {},
+            assignments: {
+              assignments: [{ id: "d18cdca7-d301-4c70-a4d0-8d6e7ecfc2d1", name: "telegram_chat_id", type: "string", value: appState.tgChatId }]
+            }
+          },
+          typeVersion: 3.4
+        },
+        {
+          id: "12971505-7061-4d32-8921-d2e731eae9db",
+          name: "Instagram params",
+          type: "n8n-nodes-base.set",
+          position: [-2560, 300],
+          parameters: {
+            options: {},
+            assignments: {
+              assignments: [{ id: "1e380c14-e908-4eeb-90e0-957a422829d0", name: "instagram_business_account_id", type: "string", value: appState.igBusinessId }]
+            }
+          },
+          typeVersion: 3.4
+        },
+        {
+          id: "2bc617b8-835c-48ba-8de6-341a6c87b853",
+          name: "Rapid Api params",
+          type: "n8n-nodes-base.set",
+          notes: "test",
+          position: [-2080, 300],
+          parameters: {
+            options: {},
+            assignments: {
+              assignments: [{ id: "48a33ec7-2b4f-496a-ad77-e4d5f1907ee4", name: "x-rapid-api-key", type: "string", value: appState.rapidApiKey }]
+            }
+          },
+          notesInFlow: false,
+          typeVersion: 3.4
+        },
+        {
+          id: "23bad41e-40ac-4488-8b2f-0d54d22a927a",
+          name: "filter the image content",
+          type: "n8n-nodes-base.code",
+          position: [-1480, 380],
+          parameters: {
+            jsCode: "const filteredData = $input.first().json.data.items.filter(item=> !item.is_video)\nreturn filteredData.map((item)=>{\n return {\n id: item.id,\n prompt: item.caption.text,\n content_code: item.code,\n thumbnail_url: item.thumbnail_url,\n tag: $input.first().json.data.additional_data.name\n }\n})"
+          },
+          typeVersion: 2
+        },
+        {
+          id: "a65690cd-4d30-4541-b80d-aae872326a77",
+          name: "get top trends on instagram #blender3d",
+          type: "n8n-nodes-base.httpRequest",
+          position: [-1720, 180],
+          parameters: {
+            url: "https://instagram-scraper-api2.p.rapidapi.com/v1/hashtag",
+            options: {},
+            sendQuery: true,
+            sendHeaders: true,
+            queryParameters: {
+              parameters: [
+                { name: "hashtag", value: appState.tag1 },
+                { name: "feed_type", value: "top" }
+              ]
+            },
+            headerParameters: {
+              parameters: [
+                { name: "x-rapidapi-host", value: "instagram-scraper-api2.p.rapidapi.com" },
+                { name: "x-rapidapi-key", value: "={{ $json['x-rapid-api-key'] }}" }
+              ]
+            }
+          },
+          typeVersion: 4.2
+        },
+        {
+          id: "8707c475-7e28-4d80-92b8-ba24033c4632",
+          name: "get top trends on instagram #isometric",
+          type: "n8n-nodes-base.httpRequest",
+          position: [-1720, 380],
+          parameters: {
+            url: "https://instagram-scraper-api2.p.rapidapi.com/v1/hashtag",
+            options: {},
+            sendQuery: true,
+            sendHeaders: true,
+            queryParameters: {
+              parameters: [
+                { name: "hashtag", value: appState.tag2 },
+                { name: "feed_type", value: "top" }
+              ]
+            },
+            headerParameters: {
+              parameters: [
+                { name: "x-rapidapi-host", value: "instagram-scraper-api2.p.rapidapi.com" },
+                { name: "x-rapid-api-key", value: "={{ $json['x-rapid-api-key'] }}" }
+              ]
+            }
+          },
+          typeVersion: 4.2
+        },
+        {
+          id: "1c1bfd8f-b086-4147-ba08-578877f2a315",
+          name: "merge the array content",
+          type: "n8n-nodes-base.merge",
+          position: [-1280, 280],
+          parameters: {},
+          typeVersion: 3
+        },
+        {
+          id: "6beb79ef-8205-4882-9bb0-6a2e1a33f1d4",
+          name: "Check Data on Database Is Exist",
+          type: "n8n-nodes-base.postgres",
+          onError: "continueErrorOutput",
+          position: [-760, 220],
+          parameters: {
+            table: { __rl: true, mode: "list", value: "top_trends", cachedResultName: "top_trends" },
+            where: { values: [{ value: "={{$json.content_code}}", column: "code" }] },
+            schema: { __rl: true, mode: "list", value: "public", cachedResultName: "public" },
+            options: {},
+            operation: "select"
+          },
+          credentials: { postgres: { id: "sBHQ2psBsfnHkFrZ", name: "Postgres account" } },
+          typeVersion: 2.5,
+          alwaysOutputData: true
+        },
+        {
+          id: "5b0c05a8-3eb7-4ad8-88e8-ceef81fe7a61",
+          name: "If Data is Exist",
+          type: "n8n-nodes-base.if",
+          position: [-540, 240],
+          parameters: {
+            options: {},
+            conditions: {
+              options: { version: 2, leftValue: "", caseSensitive: true, typeValidation: "loose" },
+              combinator: "and",
+              conditions: ifExistsConditions
+            },
+            looseTypeValidation: true
+          },
+          executeOnce: false,
+          typeVersion: 2.2,
+          alwaysOutputData: false
+        },
+        {
+          id: "9b510f11-9a44-4d54-b162-3ffb55d66677",
+          name: "send error message to telegram",
+          type: "n8n-nodes-base.telegram",
+          position: [-1000, 440],
+          parameters: {
+            text: "There was a problem execution a postgresql content",
+            chatId: "={{ $('Telegram Params').item.json.telegram_chat_id}}",
+            additionalFields: {}
+          },
+          credentials: { telegramApi: { id: "GcIVVl98RcazYBaB", name: "Telegram account" } },
+          typeVersion: 1.2
+        },
+        {
+          id: "48bc61de-d416-4673-9e9b-8331ea841891",
+          name: "insert data on db",
+          type: "n8n-nodes-base.postgres",
+          position: [-260, 240],
+          parameters: {
+            table: { __rl: true, mode: "list", value: "top_trends", cachedResultName: "top_trends" },
+            schema: { __rl: true, mode: "list", value: "public" },
+            columns: {
+              value: {
+                tag: "={{$('Loop Over Items').item.json.tag}}",
+                code: "={{$('Loop Over Items').item.json.content_code}}",
+                prompt: "={{$('Loop Over Items').item.json.prompt}}",
+                isposted: false,
+                thumbnail_url: "={{$('Loop Over Items').item.json.thumbnail_url}}"
+              },
+              mappingMode: "defineBelow",
+              matchingColumns: ["id"]
+            },
+            options: {}
+          },
+          credentials: { postgres: { id: "sBHQ2psBsfnHkFrZ", name: "Postgres account" } },
+          typeVersion: 2.5
+        },
+        {
+          id: "15e7d69d-a10f-48a1-b240-046e9950d077",
+          name: "Analyze Image and give the content",
+          type: "@n8n/n8n-nodes-langchain.openAi",
+          position: [80, 240],
+          parameters: {
+            text: "Create a clear and concise description of the object in the image, focusing on its physical and general features. Avoid detailed environmental aspects like background, lighting, or colors. Describe the shape, texture, size, and any unique characteristics of the object. Mention any notable features that make the object stand out, such as its surface details, materials, and design. The description should be focused on the object itself, not its surroundings.\n\nFor example, describe the following image:\n",
+            modelId: { __rl: true, mode: "list", value: "gpt-4o-mini", cachedResultName: "GPT-4O-MINI" },
+            options: {},
+            resource: "image",
+            imageUrls: "={{ $('Loop Over Items').item.json.thumbnail_url }}",
+            operation: "analyze"
+          },
+          credentials: { openAiApi: { id: "1TwEayhZUT90fq8N", name: "OpenAi account" } },
+          typeVersion: 1.8
+        },
+        {
+          id: "93e253b1-da7d-4193-b899-a38e6fd9f4e4",
+          name: "Analyze Content And Generate Instagram Caption",
+          type: "@n8n/n8n-nodes-langchain.openAi",
+          position: [280, 240],
+          parameters: {
+            modelId: { __rl: true, mode: "list", value: "gpt-4o-mini", cachedResultName: "GPT-4O-MINI" },
+            options: {},
+            messages: {
+              values: [
+                {
+                  content: "=\nSummarize the following content description into a short, engaging Instagram caption under 150 words. The caption should focus on the content of the image, not the app. Keep it appealing to social media users, and highlight the visual details of the image. Include hashtags relevant to 3D modeling and design, such as #Blender3D, #3DArt, #DigitalArt, #3DModeling, and #ArtCommunity. Ensure the tone is friendly and inviting.\n\n\nContent description to summarize:\n{{ $json.content }}\n\nMake sure to craft the caption around the content's features, such as the color contrast, reflective surface, and artistic nature of the image.\n\n"
+                }
+              ]
+            }
+          },
+          credentials: { openAiApi: { id: "1TwEayhZUT90fq8N", name: "OpenAi account" } },
+          typeVersion: 1.8
+        },
+        {
+          id: "2259f6df-dca9-4a7e-babb-e63375f7207f",
+          name: "Prepare data on Instagram",
+          type: "n8n-nodes-base.facebookGraphApi",
+          position: [980, 260],
+          parameters: {
+            edge: "media",
+            node: "={{ $('Instagram params').item.json.instagram_business_account_id }}",
+            options: {
+              queryParameters: {
+                parameter: [
+                  { name: "image_url", value: "={{ $json.output[0] }}" },
+                  { name: "caption", value: "={{ $('Analyze Content And Generate Instagram Caption').item.json.message.content }}" }
+                ]
+              }
+            }
+          },
+          graphApiVersion: "v20.0",
+          httpRequestMethod: "POST",
+          credentials: { facebookGraphApi: { id: "ZFxxxLfZ25M7Va6r", name: "Facebook Graph account" } },
+          typeVersion: 1
+        },
+        {
+          id: "bcbb6058-1966-4bb5-915a-1e65b9131117",
+          name: "Check Status Of Media Before Uploaded",
+          type: "n8n-nodes-base.facebookGraphApi",
+          position: [1200, 260],
+          parameters: {
+            node: "={{ $json.id }}",
+            options: { fields: { field: [{ name: "id" }, { name: "status" }, { name: "status_code" }] } }
+          },
+          graphApiVersion: "v20.0",
+          credentials: { facebookGraphApi: { id: "ZFxxxLfZ25M7Va6r", name: "Facebook Graph account" } },
+          typeVersion: 1
+        },
+        {
+          id: "518d87ff-7808-4c06-b137-4e97d8f2ca28",
+          name: "Publish Media on Instagram",
+          type: "n8n-nodes-base.facebookGraphApi",
+          position: [1600, 100],
+          parameters: {
+            edge: "media_publish",
+            node: "={{ $('Instagram params').item.json.instagram_business_account_id }}",
+            options: { queryParameters: { parameter: [{ name: "creation_id", value: "={{ $json.id }}" }] } }
+          },
+          graphApiVersion: "v20.0",
+          httpRequestMethod: "POST",
+          credentials: { facebookGraphApi: { id: "ZFxxxLfZ25M7Va6r", name: "Facebook Graph account" } },
+          typeVersion: 1
+        },
+        {
+          id: "a033d12b-524f-40e8-9208-5300bbc823d3",
+          name: "Check status of post ",
+          type: "n8n-nodes-base.facebookGraphApi",
+          position: [1800, 260],
+          parameters: {
+            node: postStatusNodeId,
+            options: { fields: { field: [{ name: "id" }, { name: "status" }, { name: "status_code" }] } }
+          },
+          graphApiVersion: "v20.0",
+          credentials: { facebookGraphApi: { id: "ZFxxxLfZ25M7Va6r", name: "Facebook Graph account" } },
+          typeVersion: 1
+        },
+        {
+          id: "02416fbb-4250-4278-af23-1f9189787123_dup",
+          name: "filter the image content-2",
+          type: "n8n-nodes-base.code",
+          position: [-1480, 180],
+          parameters: {
+            jsCode: "const filteredData = $input.first().json.data.items.filter(item=> !item.is_video)\nreturn filteredData.map((item)=>{\n return {\n id: item.id,\n prompt: item.caption.text,\n content_code: item.code,\n thumbnail_url: item.thumbnail_url,\n tag: $input.first().json.data.additional_data.name\n }\n})"
+          },
+          typeVersion: 2
+        },
+        {
+          id: "c8b933af-356e-49ae-92d3-42eaf4ee3e9f_params",
+          name: "Replicate params",
+          type: "n8n-nodes-base.set",
+          position: [-2780, 300],
+          parameters: {
+            options: {},
+            assignments: { assignments: [{ id: "1e380c14-e908-4eeb-90e0-957a422829d0", name: "replicate_token", type: "string", value: appState.replicateToken }] }
+          },
+          typeVersion: 3.4
+        },
+        {
+          id: "2c73cc9c-d436-459b-9b3c-bd870810b9b4",
+          name: "Generate image on flux",
+          type: "n8n-nodes-base.httpRequest",
+          position: [680, 260],
+          parameters: {
+            url: "https://api.replicate.com/v1/models/black-forest-labs/flux-schnell/predictions",
+            method: "POST",
+            options: {},
+            jsonBody: "={\n \"input\": {\n \"prompt\": \"A highly detailed 3D isometric model of {{$('Analyze Image and give the content').item.json.content .replace(/\\\\n/g, ' ') .replace(/\\\\t/g, ' ') .replace(/\\s+/g, ' ').trim(); }} rendered in a stylized miniature toy aesthetic. Materials: Matte plastic/painted metal/weathered stone texture with no self-shadowing. Lighting: - Completely shadowless rendering - Ultra bright and perfectly even illumination from all angles - Pure ambient lighting without directional shadows - Flat, consistent lighting across all surfaces - No ambient occlusion. Style specifications: - Clean, defined edges and surfaces - Slightly exaggerated proportions - Miniature/toy-like scale - Subtle wear and texturing - Rich color palette with muted tones - Isometric 3/4 view angle - Crisp details and micro-elements. Technical details: - 4K resolution - PBR materials without shadows - No depth of field - High-quality anti-aliasing - Perfect uniform lighting. Environment: Pure white background with zero shadows or gradients. Post-processing: High key lighting, maximum brightness, shadow removal.\",\n \"output_format\": \"jpg\",\n \"output_quality\": 100,\n \"go_fast\":false\n }\n}",
+            sendBody: true,
+            sendHeaders: true,
+            specifyBody: "=json",
+            headerParameters: {
+              parameters: [
+                { name: "Authorization", value: "=Bearer {{ $('Replicate params').item.json.replicate_token}}" },
+                { name: "Prefer", value: "wait" }
+              ]
+            }
+          },
+          typeVersion: 4.2
+        }
+      ];
+
+      // Deduplicate by id
+      const uniqueNodes = Array.from(new Map(nodes.map((n) => [n.id, n])).values());
+
+      return {
+        ...BASE_WORKFLOW,
+        nodes: uniqueNodes,
+        connections: {
+          "Schedule Trigger1": { main: [[{ node: "Replicate params", type: "main", index: 0 }]] },
+          "Replicate params": { main: [[{ node: "Instagram params", type: "main", index: 0 }]] },
+          "Instagram params": { main: [[{ node: "Telegram Params", type: "main", index: 0 }]] },
+          "Telegram Params": { main: [[{ node: "Rapid Api params", type: "main", index: 0 }]] },
+          "Rapid Api params": {
+            main: [[
+              { node: "get top trends on instagram #blender3d", type: "main", index: 0 },
+              { node: "get top trends on instagram #isometric", type: "main", index: 0 }
+            ]]
+          },
+          "get top trends on instagram #blender3d": { main: [[{ node: "filter the image content-2", type: "main", index: 0 }]] },
+          "get top trends on instagram #isometric": { main: [[{ node: "filter the image content", type: "main", index: 0 }]] },
+          "filter the image content-2": { main: [[{ node: "merge the array content", type: "main", index: 0 }]] },
+          "filter the image content": { main: [[{ node: "merge the array content", type: "main", index: 1 }]] },
+          "merge the array content": { main: [[{ node: "Loop Over Items", type: "main", index: 0 }]] },
+          "Loop Over Items": { main: [[], [{ node: "Check Data on Database Is Exist", type: "main", index: 0 }]] },
+          "Check Data on Database Is Exist": {
+            main: [
+              [{ node: "If Data is Exist", type: "main", index: 0 }],
+              [{ node: "send error message to telegram", type: "main", index: 0 }]
+            ]
+          },
+          "If Data is Exist": {
+            main: [
+              [{ node: "Loop Over Items", type: "main", index: 0 }],
+              [{ node: "insert data on db", type: "main", index: 0 }]
+            ]
+          },
+          "insert data on db": { main: [[{ node: "Analyze Image and give the content", type: "main", index: 0 }]] },
+          "Analyze Image and give the content": { main: [[{ node: "Analyze Content And Generate Instagram Caption", type: "main", index: 0 }]] },
+          "Analyze Content And Generate Instagram Caption": { main: [[{ node: "Generate image on flux", type: "main", index: 0 }]] },
+          "Generate image on flux": { main: [[{ node: "Prepare data on Instagram", type: "main", index: 0 }]] },
+          "Prepare data on Instagram": { main: [[{ node: "Check Status Of Media Before Uploaded", type: "main", index: 0 }]] },
+          "Check Status Of Media Before Uploaded": { main: [[{ node: "If media status is finished", type: "main", index: 0 }]] },
+          "If media status is finished": {
+            main: [
+              [{ node: "Publish Media on Instagram", type: "main", index: 0 }],
+              [{ node: "Telegram", type: "main", index: 0 }]
+            ]
+          },
+          "Publish Media on Instagram": { main: [[{ node: "Check status of post ", type: "main", index: 0 }]] },
+          "Check status of post ": { main: [[{ node: "If media status is finished1", type: "main", index: 0 }]] },
+          "If media status is finished1": {
+            main: [
+              [{ node: "Telegram1", type: "main", index: 0 }],
+              [{ node: "Telegram2", type: "main", index: 0 }]
+            ]
+          }
+        }
+      };
+    }
+
+    // =========================================================================
+    // 4. CANVAS RENDERING (STAGES, STICKY NOTES, EDGES, 25 NODES)
+    // =========================================================================
+    function renderStageBanners() {
+      const layer = document.getElementById("stage-banners-layer");
+      layer.innerHTML = STAGE_BANNERS.map((b) => {
+        const dimmed = appState.stageFilter !== "all" && appState.stageFilter !== b.id;
+        return `
+          <div style="left:${b.x}px; width:${b.w}px; top:4px; bottom:4px; border-color:${b.color}33; background:${b.color}08;"
+               class="absolute rounded-2xl border ${dimmed ? "opacity-25" : "opacity-100"} transition-opacity">
+            <div style="color:${b.color}; background:${b.color}18; border-color:${b.color}40;"
+                 class="inline-block m-2 px-2.5 py-0.5 rounded-md border text-[10px] font-semibold tracking-wide">
+              ${b.label}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderStickyNotes() {
+      const layer = document.getElementById("sticky-notes-layer");
+      if (!appState.showStickyNotes) {
+        layer.innerHTML = "";
+        return;
+      }
+      layer.innerHTML = STICKY_NOTES.map((sn) => {
+        const nodeStage = getStageForX(sn.x);
+        const dimmed = appState.stageFilter !== "all" && appState.stageFilter !== nodeStage;
+        return `
+          <div onclick="inspectStickyNote('${sn.id}')" title="Click to inspect ${sn.name}"
+               style="left:${sn.x}px; top:${sn.y}px; width:${sn.w}px; height:${sn.h}px;"
+               class="absolute rounded-lg bg-amber-300/10 hover:bg-amber-300/15 border border-amber-400/30 px-2.5 py-1.5 cursor-pointer transition ${dimmed ? "opacity-20" : "opacity-95"} overflow-hidden">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-[10px] font-semibold text-amber-200 truncate">${escapeHtml(sn.title)}</span>
+              <span class="text-[9px] font-mono text-amber-300/70 shrink-0">${escapeHtml(sn.name)}</span>
+            </div>
+            <p class="text-[10px] text-amber-100/80 line-clamp-2 leading-tight mt-0.5">${escapeHtml(sn.body)}</p>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function getStageForX(x) {
+      if (x < 486) return "schedule";
+      if (x < 910) return "trends";
+      if (x < 1354) return "dedup";
+      if (x < 1708) return "ai";
+      return "publish";
+    }
+
+    function renderEdges() {
+      const group = document.getElementById("edges-group");
+      const nodeMap = new Map(CANVAS_NODES.map((n) => [n.id, n]));
+
+      group.innerHTML = EDGES.map(([srcId, dstId, branch], idx) => {
+        const src = nodeMap.get(srcId);
+        const dst = nodeMap.get(dstId);
+        if (!src || !dst) return "";
+
+        const x1 = src.x + 74;
+        const y1 = src.y + 24;
+        const x2 = dst.x;
+        const y2 = dst.y + 24;
+        const dx = Math.max(24, Math.abs(x2 - x1) * 0.45);
+        const d = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+
+        const st = appState.edgeStates[idx] || "idle";
+        let cls = branch === "false" ? "edge-branch-false" : "edge-idle";
+        let marker = "url(#arr-idle)";
+        if (st === "active") {
+          cls = "edge-active";
+          marker = "url(#arr-active)";
+        } else if (st === "done") {
+          cls = "edge-done";
+          marker = "url(#arr-done)";
+        } else if (branch === "false") {
+          marker = "url(#arr-warn)";
+        }
+
+        const dimmed = appState.stageFilter !== "all" && src.stage !== appState.stageFilter && dst.stage !== appState.stageFilter;
+        return `<path d="${d}" fill="none" class="${cls}" marker-end="${marker}" opacity="${dimmed ? "0.2" : "0.9"}" />`;
+      }).join("");
+    }
+
+    function renderCanvasNodes() {
+      const layer = document.getElementById("nodes-layer");
+      layer.innerHTML = CANVAS_NODES.map((n) => {
+        const status = appState.nodeStatuses[n.id] || "idle";
+        const isSelected = appState.selectedNodeId === n.id;
+        const dimmed = appState.stageFilter !== "all" && appState.stageFilter !== n.stage;
+
+        let border = isSelected ? "border-n8n-orange ring-2 ring-n8n-orange/40" : "border-n8n-border hover:border-slate-500";
+        let anim = "";
+        let dot = `<span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>`;
+
+        if (status === "running") {
+          anim = "node-running";
+          dot = `<span class="w-1.5 h-1.5 rounded-full bg-n8n-orange animate-ping"></span>`;
+        } else if (status === "success") {
+          if (!isSelected) border = "border-emerald-500/60";
+          dot = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>`;
+        } else if (status === "alert") {
+          if (!isSelected) border = "border-amber-500/60";
+          dot = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>`;
+        }
+
+        return `
+          <div onclick="selectNode('${n.id}')" title="${escapeHtml(n.name)} (${n.type})"
+               style="left:${n.x}px; top:${n.y}px; width:74px; height:48px;"
+               class="absolute rounded-lg bg-n8n-surface/95 border ${border} ${anim} p-1.5 cursor-pointer transition-all shadow-md flex flex-col justify-between ${dimmed ? "opacity-25" : "opacity-100"}">
+            <div class="flex items-center justify-between gap-1">
+              <span style="background:${n.color}" class="w-4 h-4 rounded flex items-center justify-center text-[9px] font-bold text-white shrink-0">
+                ${n.short.slice(0, 2).toUpperCase()}
+              </span>
+              ${dot}
+            </div>
+            <p class="text-[9.5px] font-medium text-slate-100 truncate leading-tight">${escapeHtml(n.short)}</p>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function setStageFilter(stage) {
+      appState.stageFilter = stage;
+      ["all", "schedule", "trends", "dedup", "ai", "publish"].forEach((s) => {
+        const el = document.getElementById(`stage-pill-${s}`);
+        if (!el) return;
+        el.className = s === stage
+          ? "px-2.5 py-1 rounded-md bg-n8n-panel text-white font-semibold border border-n8n-orange/60 shrink-0"
+          : "px-2.5 py-1 rounded-md bg-n8n-surface/80 text-slate-300 hover:text-white border border-n8n-border shrink-0";
+      });
+      renderStageBanners();
+      renderStickyNotes();
+      renderEdges();
+      renderCanvasNodes();
+    }
+
+    function toggleStickyNotes() {
+      appState.showStickyNotes = !appState.showStickyNotes;
+      document.getElementById("sticky-toggle-label").textContent = appState.showStickyNotes
+        ? "Sticky Notes: ON (14)"
+        : "Sticky Notes: OFF";
+      renderStickyNotes();
+    }
+
+    // =========================================================================
+    // 5. NODE & STICKY NOTE INSPECTOR
+    // =========================================================================
+    function selectNode(nodeId) {
+      appState.selectedNodeId = nodeId;
+      appState.inspectorSubtab = "params";
+      switchLeftTab("inspector");
+      renderCanvasNodes();
+      renderNodeInspector();
+    }
+
+    function inspectStickyNote(noteId) {
+      const sn = STICKY_NOTES.find((s) => s.id === noteId);
+      if (!sn) return;
+      switchLeftTab("inspector");
+      document.getElementById("inspector-pill").textContent = sn.name;
+      document.getElementById("insp-node-type").textContent = "n8n-nodes-base.stickyNote";
+      document.getElementById("insp-node-name").textContent = `${sn.name} — ${sn.title}`;
+      document.getElementById("insp-node-id").textContent = `id: ${sn.id.slice(0, 8)}…`;
+      document.getElementById("insp-node-summary").textContent = sn.body;
+      document.getElementById("insp-code-view").textContent = JSON.stringify({
+        id: sn.id,
+        name: sn.name,
+        type: "n8n-nodes-base.stickyNote",
+        position: [sn.x, sn.y],
+        parameters: { width: sn.w, height: sn.h, content: `## ${sn.title}\n${sn.body}` }
+      }, null, 2);
+    }
+
+    function setInspectorSubtab(sub) {
+      appState.inspectorSubtab = sub;
+      ["params", "expressions", "credentials", "raw"].forEach((t) => {
+        const btn = document.getElementById(`insp-sub-${t}`);
+        btn.className = t === sub
+          ? "px-2.5 py-1 rounded bg-n8n-panel text-white font-medium"
+          : "px-2.5 py-1 rounded text-slate-400 hover:text-white";
+      });
+      renderNodeInspector();
+    }
+
+    function extractExpressions(obj, path = "") {
+      const found = [];
+      if (typeof obj === "string" && obj.includes("{{")) {
+        found.push({ path: path || "value", expr: obj });
+      } else if (Array.isArray(obj)) {
+        obj.forEach((v, i) => found.push(...extractExpressions(v, `${path}[${i}]`)));
+      } else if (obj && typeof obj === "object") {
+        Object.entries(obj).forEach(([k, v]) => found.push(...extractExpressions(v, path ? `${path}.${k}` : k)));
+      }
+      return found;
+    }
+
+    function renderNodeInspector() {
+      const meta = CANVAS_NODES.find((n) => n.id === appState.selectedNodeId) || CANVAS_NODES[0];
+      const wf = getWorkflowDefinition();
+      const rawNode = wf.nodes.find((n) => n.id === meta.id) || {
+        id: meta.id,
+        name: meta.name,
+        type: meta.type,
+        typeVersion: meta.typeVersion,
+        parameters: {}
+      };
+
+      document.getElementById("inspector-pill").textContent = meta.short;
+      document.getElementById("insp-node-type").textContent = `${meta.type} (v${meta.typeVersion})`;
+      document.getElementById("insp-node-name").textContent = meta.name;
+      document.getElementById("insp-node-id").textContent = `id: ${meta.id.slice(0, 8)}…`;
+      document.getElementById("insp-node-summary").textContent = meta.summary;
+
+      const viewEl = document.getElementById("insp-code-view");
+      if (appState.inspectorSubtab === "params") {
+        viewEl.textContent = JSON.stringify(rawNode.parameters || {}, null, 2);
+      } else if (appState.inspectorSubtab === "expressions") {
+        const exprs = extractExpressions(rawNode.parameters || {});
+        viewEl.textContent = exprs.length
+          ? JSON.stringify(exprs, null, 2)
+          : "// No dynamic {{ ... }} n8n expressions found on this node.";
+      } else if (appState.inspectorSubtab === "credentials") {
+        viewEl.textContent = rawNode.credentials
+          ? JSON.stringify(rawNode.credentials, null, 2)
+          : "// No credentials bound directly to this node.";
+      } else {
+        viewEl.textContent = JSON.stringify(rawNode, null, 2);
+      }
+    }
+
+    // =========================================================================
+    // 6. SIMULATION ENGINE & PIPELINE TRACE
+    // =========================================================================
+    function getSimulatedPipelineData() {
+      const trend = SAMPLE_TRENDS[appState.trendIdx % SAMPLE_TRENDS.length];
+      const visionDesc = trend.tag === "blender3d"
+        ? "Compact stylized 3D workstation desk with a matte monitor housing, miniature mechanical keyboard, rounded desk lamp, and smooth bevelled edges."
+        : "Miniature isometric glass-and-metal terrarium structure with layered soil blocks, tiny potted foliage, and clean geometric proportions.";
+
+      const caption = trend.tag === "blender3d"
+        ? `Cozy tactile proportions on this 3D desk setup! Love how the smooth bevels and matte surfaces give every tiny detail character without any visual clutter. Which part of the scene would you tweak first?\n\n#Blender3D #3DArt #DigitalArt #3DModeling #ArtCommunity`
+        : `Step inside this pocket-sized isometric greenhouse! Crisp geometric edges and playful miniature scale bring every leaf and glass panel to life.\n\n#Blender3D #3DArt #DigitalArt #3DModeling #ArtCommunity #Isometric`;
+
+      const fluxPrompt = `A highly detailed 3D isometric model of ${visionDesc} rendered in a stylized miniature toy aesthetic. Materials: Matte plastic/painted metal/weathered stone texture with no self-shadowing. Lighting: - Completely shadowless rendering - Ultra bright and perfectly even illumination from all angles - Pure ambient lighting without directional shadows - Flat, consistent lighting across all surfaces - No ambient occlusion. Style specifications: - Clean, defined edges and surfaces - Slightly exaggerated proportions - Miniature/toy-like scale - Subtle wear and texturing - Rich color palette with muted tones - Isometric 3/4 view angle - Crisp details and micro-elements. Technical details: - 4K resolution - PBR materials without shadows - No depth of field - High-quality anti-aliasing - Perfect uniform lighting. Environment: Pure white background with zero shadows or gradients. Post-processing: High key lighting, maximum brightness, shadow removal.`;
+
+      const fluxImageUrl = `https://placehold.co/480x360/f8fafc/0f172a?text=Flux+Schnell+3D+Isometric+(${encodeURIComponent(trend.content_code)})`;
+      const containerId = "18049283746510293";
+
+      let containerStatus = "FINISHED";
+      let publishStatus = "PUBLISHED";
+      let telegramAlert = "Instagram Content is shared";
+      let telegramNodeName = "Telegram1";
+
+      if (appState.scenario === "container_not_finished") {
+        containerStatus = "IN_PROGRESS";
+        publishStatus = "SKIPPED";
+        telegramAlert = "Video upload edilmeden önce bir problem oldu";
+        telegramNodeName = "Telegram";
+      } else if (appState.scenario === "publish_failed") {
+        containerStatus = "FINISHED";
+        publishStatus = "ERROR";
+        telegramAlert = "There was a problem when execution a upload content to instagram";
+        telegramNodeName = "Telegram2";
+      } else if (appState.scenario === "db_error") {
+        containerStatus = "SKIPPED";
+        publishStatus = "SKIPPED";
+        telegramAlert = "There was a problem execution a postgresql content";
+        telegramNodeName = "send error message to telegram";
+      }
+
+      return {
+        trend,
+        visionDesc,
+        caption,
+        fluxPrompt,
+        fluxImageUrl,
+        containerId,
+        containerStatus,
+        publishStatus,
+        telegramAlert,
+        telegramNodeName
+      };
+    }
+
+    function renderSimulationTrace() {
+      const sim = getSimulatedPipelineData();
+      const pill = document.getElementById("sim-status-pill");
+      pill.textContent = appState.scenario === "happy_published" ? "PUBLISHED" : appState.scenario.toUpperCase();
+
+      document.getElementById("sample-trend-preview").innerHTML = `
+        <div><span class="text-slate-400">code:</span> <span class="text-amber-300">${sim.trend.content_code}</span> | <span class="text-slate-400">tag:</span> <span class="text-sky-300">#${sim.trend.tag}</span></div>
+        <div class="truncate"><span class="text-slate-400">prompt:</span> ${escapeHtml(sim.trend.prompt)}</div>
+      `;
+
+      document.getElementById("simulation-trace-container").innerHTML = `
+        <div class="rounded-xl bg-n8n-surface border border-n8n-border p-3 space-y-1.5">
+          <div class="flex items-center justify-between text-xs font-semibold text-white">
+            <span>1. Trend Discovery &amp; Dedup</span>
+            <span class="font-mono text-[10px] text-sky-300">#${appState.tag1}, #${appState.tag2}</span>
+          </div>
+          <p class="text-[11px] text-slate-300">Filtered non-video posts (<code class="text-slate-200">!item.is_video</code>), selected <code class="text-amber-300">${sim.trend.content_code}</code>, verified absent in <code class="text-teal-300">public.top_trends</code>, and inserted with <code class="text-slate-200">isposted = false</code>.</p>
+        </div>
+
+        <div class="rounded-xl bg-n8n-surface border border-n8n-border p-3 space-y-1.5">
+          <div class="flex items-center justify-between text-xs font-semibold text-white">
+            <span>2. GPT-4o-mini Object &amp; Caption</span>
+            <span class="font-mono text-[10px] text-purple-300">gpt-4o-mini</span>
+          </div>
+          <p class="text-[11px] text-slate-400 font-semibold">Object Description:</p>
+          <p class="text-[11px] text-slate-200 bg-n8n-bg p-2 rounded-lg border border-n8n-border">${escapeHtml(sim.visionDesc)}</p>
+          <p class="text-[11px] text-slate-400 font-semibold pt-1">Generated Instagram Caption:</p>
+          <p class="text-[11px] text-slate-200 bg-n8n-bg p-2 rounded-lg border border-n8n-border whitespace-pre-line">${escapeHtml(sim.caption)}</p>
+        </div>
+
+        <div class="rounded-xl bg-n8n-surface border border-n8n-border p-3 space-y-2">
+          <div class="flex items-center justify-between text-xs font-semibold text-white">
+            <span>3. Flux Schnell 3D Isometric Render</span>
+            <span class="font-mono text-[10px] text-fuchsia-300">flux-schnell</span>
+          </div>
+          <img src="${sim.fluxImageUrl}" alt="Flux Schnell 3D isometric preview" class="w-full h-36 object-cover rounded-lg border border-n8n-border" onerror="this.src='https://placehold.co/480x360/1e293b/e2e8f0?text=Flux+Schnell+Render'" />
+          <details class="text-[11px]">
+            <summary class="cursor-pointer text-slate-400 hover:text-white font-mono">View full Flux Schnell prompt</summary>
+            <p class="mt-1.5 p-2 rounded-lg bg-n8n-bg border border-n8n-border font-mono text-[10px] text-slate-300 whitespace-pre-wrap">${escapeHtml(sim.fluxPrompt)}</p>
+          </details>
+        </div>
+
+        <div class="rounded-xl bg-n8n-surface border border-n8n-border p-3 space-y-1.5">
+          <div class="flex items-center justify-between text-xs font-semibold text-white">
+            <span>4. Graph API v20.0 &amp; Telegram</span>
+            <span class="font-mono text-[10px] text-emerald-300">IG: ${escapeHtml(appState.igBusinessId)}</span>
+          </div>
+          <div class="text-[11px] font-mono bg-n8n-bg p-2.5 rounded-lg border border-n8n-border space-y-1">
+            <div><span class="text-slate-400">container_id:</span> <span class="text-white">${sim.containerId}</span></div>
+            <div><span class="text-slate-400">container status_code:</span> <span class="${sim.containerStatus === "FINISHED" ? "text-emerald-400" : "text-amber-300"}">${sim.containerStatus}</span></div>
+            <div><span class="text-slate-400">publish status_code:</span> <span class="${sim.publishStatus === "PUBLISHED" ? "text-emerald-400" : "text-amber-300"}">${sim.publishStatus}</span></div>
+            <div><span class="text-slate-400">telegram (${sim.telegramNodeName}):</span> <span class="text-sky-300">"${escapeHtml(sim.telegramAlert)}"</span></div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function runFullSimulation() {
+      if (appState.isSimulating) return;
+      appState.isSimulating = true;
+
+      const btn = document.getElementById("btn-run-workflow");
+      const label = document.getElementById("run-label");
+      const logEl = document.getElementById("exec-log-text");
+      const elapsedEl = document.getElementById("exec-elapsed");
+      const outcomeEl = document.getElementById("exec-outcome-badge");
+
+      btn.disabled = true;
+      btn.classList.add("opacity-75");
+      label.textContent = "Running...";
+
+      CANVAS_NODES.forEach((n) => (appState.nodeStatuses[n.id] = "idle"));
+      EDGES.forEach((_, i) => (appState.edgeStates[i] = "idle"));
+      renderCanvasNodes();
+      renderEdges();
+
+      const t0 = performance.now();
+      const timer = setInterval(() => {
+        elapsedEl.textContent = `Elapsed: ${((performance.now() - t0) / 1000).toFixed(2)}s`;
+      }, 60);
+
+      const happySequence = [
+        ["fb72beb1-1a6a-4148-9ee4-cdc564c4dc5c", "Schedule Trigger1 fired (Europe/Istanbul: 5 13,19 * * *)."],
+        ["c8b933af-356e-49ae-92d3-42eaf4ee3e9f", "Replicate params loaded."],
+        ["12971505-7061-4d32-8921-d2e731eae9db", "Instagram params loaded."],
+        ["470f3406-19d2-420c-8f33-7031237d882c", "Telegram Params loaded."],
+        ["2bc617b8-835c-48ba-8de6-341a6c87b853", "Rapid Api params loaded; dispatching #blender3d and #isometric queries."],
+        ["a65690cd-4d30-4541-b80d-aae872326a77", `Fetched top trends for #${appState.tag1}.`],
+        ["8707c475-7e28-4d80-92b8-ba24033c4632", `Fetched top trends for #${appState.tag2}.`],
+        ["02416fbb-4250-4278-af23-1f9189787123", "Filtered #blender3d image posts (!is_video)."],
+        ["23bad41e-40ac-4488-8b2f-0d54d22a927a", "Filtered #isometric image posts (!is_video)."],
+        ["1c1bfd8f-b086-4147-ba08-578877f2a315", "Merged trend arrays into unified stream."],
+        ["82e0e5d0-bf50-4b2e-8693-2612dffe53e2", "Loop Over Items popped next trend item."],
+        ["6beb79ef-8205-4882-9bb0-6a2e1a33f1d4", "Checked PostgreSQL public.top_trends for existing code."],
+        ["5b0c05a8-3eb7-4ad8-88e8-ceef81fe7a61", "If Data is Exist evaluated to FALSE (new trend)."],
+        ["48bc61de-d416-4673-9e9b-8331ea841891", "Inserted new trend row into top_trends."],
+        ["15e7d69d-a10f-48a1-b240-046e9950d077", "GPT-4o-mini analyzed thumbnail object features."],
+        ["93e253b1-da7d-4193-b899-a38e6fd9f4e4", "GPT-4o-mini generated Instagram caption with 3D hashtags."],
+        ["2c73cc9c-d436-459b-9b3c-bd870810b9b4", "Flux Schnell generated 3D isometric miniature render."],
+        ["2259f6df-dca9-4a7e-babb-e63375f7207f", "Created Instagram media container on Graph API v20.0."],
+        ["bcbb6058-1966-4bb5-915a-1e65b9131117", "Checked media container status_code (FINISHED)."],
+        ["8c49be2b-6320-4eb0-8303-6448ced34636", "If media status is finished → TRUE."],
+        ["518d87ff-7808-4c06-b137-4e97d8f2ca28", "Published media container on Instagram Business Account."],
+        ["a033d12b-524f-40e8-9208-5300bbc823d3", "Checked post status_code (PUBLISHED)."],
+        ["f0cc0be5-6d35-4334-a124-139fa8676d07", "If media status is finished1 → TRUE."],
+        ["ae91a5e0-4f70-4a1c-afa5-41f5449facab", "Telegram1 sent: 'Instagram Content is shared'."]
+      ];
+
+      for (const [nodeId, msg] of happySequence) {
+        appState.nodeStatuses[nodeId] = "running";
+        logEl.textContent = msg;
+        renderCanvasNodes();
+        await sleep(110);
+
+        if (appState.scenario === "db_error" && nodeId === "6beb79ef-8205-4882-9bb0-6a2e1a33f1d4") {
+          appState.nodeStatuses[nodeId] = "alert";
+          appState.nodeStatuses["9b510f11-9a44-4d54-b162-3ffb55d66677"] = "success";
+          logEl.textContent = "PostgreSQL error caught → send error message to telegram.";
+          outcomeEl.textContent = "Outcome: PG Error Alert";
+          break;
+        }
+
+        if (appState.scenario === "container_not_finished" && nodeId === "8c49be2b-6320-4eb0-8303-6448ced34636") {
+          appState.nodeStatuses[nodeId] = "alert";
+          appState.nodeStatuses["c8d8d8cd-8501-4d1b-ac28-8cb3fa74d9d7"] = "success";
+          logEl.textContent = "Container not FINISHED → Telegram Turkish alert sent.";
+          outcomeEl.textContent = "Outcome: Turkish Alert";
+          break;
+        }
+
+        if (appState.scenario === "publish_failed" && nodeId === "f0cc0be5-6d35-4334-a124-139fa8676d07") {
+          appState.nodeStatuses[nodeId] = "alert";
+          appState.nodeStatuses["b8b38440-14a7-43f6-ac49-6ca9502ff54d"] = "success";
+          logEl.textContent = "Post not PUBLISHED → Telegram2 error alert sent.";
+          outcomeEl.textContent = "Outcome: Upload Error Alert";
+          break;
+        }
+
+        appState.nodeStatuses[nodeId] = "success";
+        if (nodeId === "ae91a5e0-4f70-4a1c-afa5-41f5449facab") {
+          outcomeEl.textContent = "Outcome: PUBLISHED";
+        }
+        renderCanvasNodes();
+      }
+
+      clearInterval(timer);
+      renderCanvasNodes();
+      renderNodeInspector();
+      renderSimulationTrace();
+
+      btn.disabled = false;
+      btn.classList.remove("opacity-75");
+      label.textContent = "Simulate Run";
+      appState.isSimulating = false;
+      showToast("Workflow simulation complete!", "success");
+    }
+
+    // =========================================================================
+    // 7. DIAGNOSTICS, FIXES & EXPORTS
+    // =========================================================================
+    function renderDiagnostics() {
+      const items = [
+        {
+          title: "If Data is Exist: Extra Empty Condition & 'we' RightValue",
+          badge: appState.fixesApplied ? "Patched" : "Caveat",
+          ok: appState.fixesApplied,
+          detail: "The original 'If Data is Exist' node has rightValue: 'we' on the boolean condition plus a blank string equals condition. Loosely evaluated in n8n v2.2, tightening it to the single boolean check !$json.isEmpty() is cleaner."
+        },
+        {
+          title: "Instagram Container Processing Timing (FINISHED)",
+          badge: "Tip",
+          ok: true,
+          detail: "Flux Schnell returns an image URL via Prefer: wait, but Meta's Graph API v20.0 may still report IN_PROGRESS on the first check. Adding a 3–5s Wait node before 'Check Status Of Media Before Uploaded' reduces false 'Telegram' Turkish alerts."
+        },
+        {
+          title: "Check status of post queries container ID",
+          badge: appState.fixesApplied ? "Patched" : "Caveat",
+          ok: appState.fixesApplied,
+          detail: "In the original node, 'Check status of post ' references $('Check Status Of Media Before Uploaded').item.json.id rather than $('Publish Media on Instagram').item.json.id."
+        },
+        {
+          title: "RapidAPI Free Tier & Telegram Bot Activation",
+          badge: "Checklist",
+          ok: true,
+          detail: "instagram-scraper-api2 on RapidAPI has a 500 req/month free cap (2 hashtags × 2 cron runs/day = ~120 req/month), and Telegram bots require sending a message to the bot first."
+        }
+      ];
+
+      document.getElementById("diagnostics-cards").innerHTML = items.map((d) => `
+        <div class="p-3 rounded-xl border ${d.ok ? "bg-emerald-500/5 border-emerald-500/25" : "bg-n8n-bg border-amber-500/35"} space-y-1">
+          <div class="flex items-start justify-between gap-2">
+            <h4 class="text-xs font-semibold ${d.ok ? "text-emerald-300" : "text-amber-200"}">${escapeHtml(d.title)}</h4>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-mono ${d.ok ? "bg-emerald-500/20 text-emerald-300" : "bg-amber-500/20 text-amber-300"}">${d.badge}</span>
+          </div>
+          <p class="text-[11px] text-slate-300 leading-relaxed">${escapeHtml(d.detail)}</p>
+        </div>
+      `).join("");
+    }
+
+    function toggleWorkflowFixes() {
+      appState.fixesApplied = !appState.fixesApplied;
+      document.getElementById("btn-fix-label").textContent = appState.fixesApplied
+        ? "Fixes Applied (Revert)"
+        : "Apply Recommended Fixes";
+      document.getElementById("json-mode-label").textContent = appState.fixesApplied
+        ? "● Patched Workflow (id: H7porcmXYj7StO23)"
+        : "● Original Workflow (id: H7porcmXYj7StO23)";
+      refreshAll();
+      showToast(appState.fixesApplied ? "Applied workflow condition & post-status fixes." : "Reverted to original workflow JSON.", "info");
+    }
+
+    function syncParams() {
+      appState.igBusinessId = document.getElementById("param-ig-id").value;
+      appState.tgChatId = document.getElementById("param-tg-chat").value;
+      appState.rapidApiKey = document.getElementById("param-rapid-key").value;
+      appState.replicateToken = document.getElementById("param-replicate-token").value;
+      appState.tag1 = document.getElementById("param-tag-1").value || "blender3d";
+      appState.tag2 = document.getElementById("param-tag-2").value || "isometric";
+      appState.scenario = document.getElementById("sim-scenario").value;
+      refreshAll();
+    }
+
+    function cycleSampleTrend() {
+      appState.trendIdx = (appState.trendIdx + 1) % SAMPLE_TRENDS.length;
+      renderSimulationTrace();
+      showToast(`Switched sample trend to #${SAMPLE_TRENDS[appState.trendIdx].tag}`, "info");
+    }
+
+    function switchLeftTab(tab) {
+      const isParams = tab === "params";
+      document.getElementById("panel-params").classList.toggle("hidden", !isParams);
+      document.getElementById("panel-inspector").classList.toggle("hidden", isParams);
+      document.getElementById("left-tab-params").className = isParams
+        ? "px-3 py-2 text-xs font-semibold rounded-t-lg border-t border-x border-n8n-border bg-n8n-surface text-white -mb-px transition"
+        : "px-3 py-2 text-xs font-medium rounded-t-lg text-slate-400 hover:text-slate-200 transition";
+      document.getElementById("left-tab-inspector").className = !isParams
+        ? "px-3 py-2 text-xs font-semibold rounded-t-lg border-t border-x border-n8n-border bg-n8n-surface text-white -mb-px transition flex items-center gap-1.5"
+        : "px-3 py-2 text-xs font-medium rounded-t-lg text-slate-400 hover:text-slate-200 transition flex items-center gap-1.5";
+    }
+
+    function switchRightTab(tab) {
+      appState.activeRightTab = tab;
+      ["diag", "sql", "json"].forEach((t) => {
+        document.getElementById(`panel-${t}`).classList.toggle("hidden", t !== tab);
+        document.getElementById(`right-tab-${t}`).className = t === tab
+          ? "px-2.5 py-2 text-xs font-semibold rounded-t-lg border-t border-x border-n8n-border bg-n8n-surface text-white -mb-px transition shrink-0"
+          : "px-2.5 py-2 text-xs font-medium rounded-t-lg text-slate-400 hover:text-white transition shrink-0";
+      });
+    }
+
+    function copyActiveRightCode() {
+      let text = "";
+      let msg = "Copied to clipboard!";
+      if (appState.activeRightTab === "sql") {
+        text = document.getElementById("sql-code-block").textContent;
+        msg = "Copied PostgreSQL SQL schema!";
+      } else {
+        text = JSON.stringify(getWorkflowDefinition(), null, 2);
+        msg = "Copied n8n workflow JSON (H7porcmXYj7StO23)!";
+      }
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast(msg, "success");
+      } catch (e) {
+        showToast("Copy failed.", "error");
+      }
+      document.body.removeChild(ta);
+    }
+
+    function downloadWorkflowJson() {
+      const jsonStr = JSON.stringify(getWorkflowDefinition(), null, 2);
+      const blob = new Blob([jsonStr], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "instagram-top-trends-flux-H7porcmXYj7StO23.json";
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("Downloaded n8n workflow JSON.", "success");
+    }
+
+    function showToast(msg, type = "info") {
+      const container = document.getElementById("toast-container");
+      const toast = document.createElement("div");
+      const border = type === "success" ? "border-emerald-500/40" : type === "error" ? "border-rose-500/40" : "border-slate-600";
+      const dot = type === "success" ? "bg-emerald-400" : type === "error" ? "bg-rose-400" : "bg-n8n-orange";
+      toast.className = `pointer-events-auto flex items-center gap-2 px-3.5 py-2 rounded-xl bg-n8n-surface/95 border ${border} shadow-xl text-xs text-white transition-all duration-300 translate-y-2 opacity-0`;
+      toast.innerHTML = `<span class="w-2 h-2 rounded-full ${dot}"></span><span>${escapeHtml(msg)}</span>`;
+      container.appendChild(toast);
+      requestAnimationFrame(() => toast.classList.remove("translate-y-2", "opacity-0"));
+      setTimeout(() => {
+        toast.classList.add("opacity-0", "translate-y-2");
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function sleep(ms) {
+      return new Promise((r) => setTimeout(r, ms));
+    }
+
+    function refreshAll() {
+      renderStageBanners();
+      renderStickyNotes();
+      renderEdges();
+      renderCanvasNodes();
+      renderNodeInspector();
+      renderSimulationTrace();
+      renderDiagnostics();
+      document.getElementById("json-code-block").textContent = JSON.stringify(getWorkflowDefinition(), null, 2);
+    }
+
+    window.addEventListener("DOMContentLoaded", refreshAll);
+  </script>
+</body>
+</html>
